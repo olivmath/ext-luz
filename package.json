@@ -1,7 +1,7 @@
 {
   "name": "ext-luz",
-  "displayName": "ext-luz — Foundry tests",
-  "description": "Run your Foundry Solidity tests right from VS Code's Test Explorer",
+  "displayName": "ext-luz — Live Solidity TDD",
+  "description": "Live Solidity TDD for VS Code. A Foundry-powered test runner built for instructors teaching test-driven smart contract development.",
   "icon": "img/luz-logo.png",
   "author": "Miguel Palhas <mpalhas@gmail.com>",
   "contributors": [
@@ -12,7 +12,7 @@
     }
   ],
   "publisher": "olivmath",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "license": "MIT",
   "homepage": "https://github.com/olivmath/ext-luz",
   "repository": {
@@ -23,16 +23,22 @@
     "url": "https://github.com/olivmath/ext-luz/issues"
   },
   "categories": [
-    "Testing"
+    "Testing",
+    "Education"
   ],
   "keywords": [
     "foundry",
     "solidity",
+    "tdd",
     "test",
     "testing",
-    "evm"
+    "evm",
+    "education",
+    "teaching",
+    "classroom",
+    "live-coding"
   ],
-  "main": "out/main.js",
+  "main": "out/extension.js",
   "scripts": {
     "clean": "rimraf out *.vsix",
     "build": "tsc",
@@ -41,26 +47,19 @@
     "package": "vsce package",
     "publish": "vsce publish"
   },
-  "dependencies": {
-    "tslib": "^1.9.3",
-    "vscode-test-adapter-api": "^1.7.0",
-    "vscode-test-adapter-util": "^0.7.0"
-  },
+  "dependencies": {},
   "devDependencies": {
-    "@types/node": "^17.0.34",
-    "@types/vscode": "~1.23.0",
+    "@types/node": "^18.19.0",
+    "@types/vscode": "^1.74.0",
     "rimraf": "^5.0.0",
-    "typescript": "^3.5.3",
+    "typescript": "^5.0.0",
     "@vscode/vsce": "^2.22.0"
   },
   "engines": {
-    "vscode": "^1.23.0"
+    "vscode": "^1.74.0"
   },
-  "extensionDependencies": [
-    "hbenl.vscode-test-explorer"
-  ],
   "activationEvents": [
-    "*"
+    "workspaceContains:foundry.toml"
   ],
   "contributes": {
     "viewsContainers": {
@@ -75,29 +74,62 @@
     "views": {
       "ext-luz": [
         {
-          "id": "ext-luz.welcome",
+          "id": "ext-luz.testTree",
           "name": "Foundry tests"
         }
       ]
     },
-    "viewsWelcome": [
+    "commands": [
       {
-        "view": "ext-luz.welcome",
-        "contents": "ext-luz feeds your Foundry tests into the [Test Explorer](command:test-explorer.focus).\n\n[Open Test Explorer](command:test-explorer.focus)\n\nMake sure your workspace has a `foundry.toml` at the root and that `forge` is on your PATH."
+        "command": "ext-luz.refresh",
+        "title": "ext-luz: Refresh tests",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "ext-luz.runTest",
+        "title": "ext-luz: Run test",
+        "icon": "$(play)"
       }
     ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "ext-luz.refresh",
+          "when": "view == ext-luz.testTree",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "ext-luz.runTest",
+          "when": "view == ext-luz.testTree",
+          "group": "inline"
+        }
+      ]
+    },
     "configuration": {
       "type": "object",
       "title": "ext-luz",
       "properties": {
-        "ext-luz.logpanel": {
-          "description": "write diagnostic logs to an output panel",
-          "type": "boolean",
+        "ext-luz.forgeBinary": {
+          "type": "string",
+          "default": "forge",
+          "description": "Path or name of the forge binary. If just a name, resolved via PATH; falls back to ~/.foundry/bin/forge.",
           "scope": "resource"
         },
-        "ext-luz.logfile": {
-          "description": "write diagnostic logs to the given file",
-          "type": "string",
+        "ext-luz.forgeArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra args appended to every forge test invocation (e.g. [\"--ffi\", \"-vvv\"]).",
+          "scope": "resource"
+        },
+        "ext-luz.logpanel": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show diagnostic logs in an ext-luz output channel.",
           "scope": "resource"
         }
       }

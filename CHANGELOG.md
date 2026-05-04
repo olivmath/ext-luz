@@ -5,6 +5,29 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] — 2026-05-03
+
+### Changed
+- Migrated to VS Code's native Test API (`vscode.tests.createTestController`).
+- Drops the `hbenl.vscode-test-explorer` extension dependency and `ms-vscode.test-adapter-converter` transitive dependency. ext-luz is now standalone.
+- Tests now appear in both VS Code's built-in **Testing** view AND the dedicated **ext-luz** panel in the activity bar.
+- `engines.vscode` bumped from `^1.23.0` to `^1.74.0`.
+
+### Added
+- `ext-luz.forgeBinary` setting — path or name of the forge binary (defaults to `forge`, falls back to `~/.foundry/bin/forge`).
+- `ext-luz.forgeArgs` setting — extra args passed to every `forge test` invocation.
+- Failure messages now include `reason`, `counterexample` (for fuzz tests), and `decoded_logs`.
+- Cancellation: stop button now actually kills the running forge process via SIGTERM.
+- Robust forge JSON parser (no more fragile `sed | JSON.parse` pipeline).
+- Fork-aware activation (`workspaceContains:foundry.toml` instead of `*`).
+
+### Removed
+- `vscode-test-adapter-api`, `vscode-test-adapter-util`, `tslib` runtime dependencies (no longer needed).
+- Welcome view in the ext-luz panel (replaced by the test tree itself).
+
+### Notes
+- README now documents three install paths: Marketplace, GitHub Release, and source.
+
 ## [0.1.5] — 2026-05-03
 
 ### Added

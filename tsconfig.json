@@ -1,19 +1,16 @@
 {
   "compilerOptions": {
-    "target": "es2016",
-    "lib": [ "es2016" ],
+    "target": "es2020",
+    "lib": ["es2020"],
     "module": "commonjs",
     "outDir": "out",
-    "importHelpers": true,
     "sourceMap": true,
     "strict": true,
     "noImplicitReturns": true,
     "noUnusedLocals": true,
     "removeComments": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "esModuleInterop": true
   },
-  "include": [
-    "src/main.ts"
-  ]
+  "include": ["src/**/*.ts"]
 }
-  
