@@ -1,26 +1,36 @@
 {
-  "name": "foundry-vscode-test-adapter",
-  "displayName": "Foundry Test Explorer",
-  "description": "Run your Foundry solidity tests right from VS Code's test explorer",
+  "name": "ext-luz",
+  "displayName": "ext-luz — Foundry tests",
+  "description": "Run your Foundry Solidity tests right from VS Code's Test Explorer",
   "icon": "img/foundry-logo.png",
   "author": "Miguel Palhas <mpalhas@gmail.com>",
-  "publisher": "naps62",
-  "version": "0.0.1",
+  "contributors": [
+    {
+      "name": "olivmath",
+      "email": "lucas.oliveira@onepercent.io",
+      "url": "https://github.com/olivmath"
+    }
+  ],
+  "publisher": "olivmath",
+  "version": "0.1.0",
   "license": "MIT",
-  "homepage": "https://github.com/naps62/foundry-vscode-test-adapter",
+  "homepage": "https://github.com/olivmath/ext-luz",
   "repository": {
     "type": "git",
-    "url": "https://github.com/naps62/foundry-vscode-test-adapter.git"
+    "url": "https://github.com/olivmath/ext-luz.git"
   },
   "bugs": {
-    "url": "https://github.com/naps62/foundry-vscode-test-adapter/issues"
+    "url": "https://github.com/olivmath/ext-luz/issues"
   },
   "categories": [
-    "Other"
+    "Testing"
   ],
   "keywords": [
+    "foundry",
+    "solidity",
     "test",
-    "testing"
+    "testing",
+    "evm"
   ],
   "main": "out/main.js",
   "scripts": {
@@ -32,15 +42,16 @@
     "publish": "vsce publish"
   },
   "dependencies": {
-    "@types/node": "^17.0.34",
     "tslib": "^1.9.3",
     "vscode-test-adapter-api": "^1.7.0",
     "vscode-test-adapter-util": "^0.7.0"
   },
   "devDependencies": {
+    "@types/node": "^17.0.34",
     "@types/vscode": "~1.23.0",
+    "rimraf": "^5.0.0",
     "typescript": "^3.5.3",
-    "vsce": "^1.95.1"
+    "@vscode/vsce": "^2.22.0"
   },
   "engines": {
     "vscode": "^1.23.0"
@@ -54,10 +65,10 @@
   "contributes": {
     "configuration": {
       "type": "object",
-      "title": "Foundry Test Explorer",
+      "title": "ext-luz",
       "properties": {
         "foundryExplorer.logpanel": {
-          "description": "write diagnotic logs to an output panel",
+          "description": "write diagnostic logs to an output panel",
           "type": "boolean",
           "scope": "resource"
         },

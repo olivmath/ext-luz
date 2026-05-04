@@ -4,10 +4,10 @@
     {
       "type": "extensionHost",
       "request": "launch",
-      "name": "Foundry adapter",
-      "runtimeExecutable": "${execPath} ~/projects/hello",
-      "args": ["--extensionDevelopmentPath=${workspaceFolder}"],
-      "outFiles": ["${workspaceFolder}/out"]
+      "name": "ext-luz",
+      "runtimeExecutable": "${execPath}",
+      "args": ["${userHome}/projects/hello", "--extensionDevelopmentPath=${workspaceFolder}"],
+      "outFiles": ["${workspaceFolder}/out/**/*.js"]
     }
   ]
 }
