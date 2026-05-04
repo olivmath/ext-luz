@@ -211,7 +211,8 @@ async function joinSessionWithRepo(
 }
 
 export async function leaveSession(
-  heartbeat: HeartbeatController
+  heartbeat: HeartbeatController,
+  controller: vscode.TestController
 ): Promise<void> {
   const s = session.current();
   if (!s) {
@@ -227,6 +228,9 @@ export async function leaveSession(
   await session.clear();
   heartbeat.dispose();
   await refreshSessionContext();
+  // Drop discovered test items — without an active session the welcome
+  // view should come back instead of stale tests staying on screen.
+  controller.items.replace([]);
   vscode.window.showInformationMessage("ext-luz: session cleared.");
 }
 

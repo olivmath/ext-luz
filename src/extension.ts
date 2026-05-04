@@ -173,6 +173,18 @@ export function deactivate(): void {
 
 async function discoverAll(): Promise<void> {
   if (!controller) return;
+  // Tests only appear once a student session is active in THIS workspace.
+  // Finding a foundry.toml is not consent to enter student mode — the user
+  // must explicitly Join (which clones into a target folder marked as the
+  // session clonePath). Outside of that, keep the welcome view visible.
+  if (!session.isActiveInWorkspace()) {
+    log.debug(
+      "discoverAll: skipping — no active session in this workspace"
+    );
+    controller.items.replace([]);
+    treeProvider?.refresh();
+    return;
+  }
   const folders = vscode.workspace.workspaceFolders || [];
   await Promise.all(
     folders.map((folder) => discoverWorkspace(controller!, folder))

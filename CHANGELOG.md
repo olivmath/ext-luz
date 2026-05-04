@@ -5,6 +5,11 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.1] — 2026-05-04
+
+### Fixed
+- **Test discovery no longer fires outside of an active student session.** Previously, opening any workspace with a `foundry.toml` would auto-discover tests and populate the ext-luz test tree, which hid the welcome view (Sign in / Create class / Join with link) and made it look like the user had silently entered student mode. Discovery now early-exits unless `session.isActiveInWorkspace()` is true — i.e., the open workspace is the clonePath of an active session. The welcome view stays put until the user explicitly Joins a class. Leaving a session also clears any discovered test items so the welcome view returns immediately.
+
 ## [0.12.0] — 2026-05-04
 
 ### Added — Live Supabase backend

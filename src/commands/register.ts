@@ -151,7 +151,7 @@ function registerTestRunCommands(
 function registerSessionCommands(
   deps: RegisterCommandsDeps
 ): vscode.Disposable[] {
-  const { heartbeat } = deps;
+  const { heartbeat, controller } = deps;
   return [
     vscode.commands.registerCommand("ext-luz.joinSession", () => joinSession()),
     vscode.commands.registerCommand("ext-luz.submit", () => submitSession()),
@@ -159,7 +159,7 @@ function registerSessionCommands(
       attention.toggle()
     ),
     vscode.commands.registerCommand("ext-luz.leaveSession", () =>
-      leaveSession(heartbeat)
+      leaveSession(heartbeat, controller)
     ),
     vscode.commands.registerCommand("ext-luz.openRepo", async () => {
       await vscode.env.openExternal(
