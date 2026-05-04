@@ -12,7 +12,7 @@
     }
   ],
   "publisher": "olivmath",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "license": "MIT",
   "homepage": "https://github.com/olivmath/ext-luz",
   "repository": {
@@ -256,7 +256,7 @@
     "viewsWelcome": [
       {
         "view": "ext-luz.testTree",
-        "contents": "[$(add) Create class](command:ext-luz.createClass)\n\n[$(link) Join with link](command:ext-luz.joinSession)"
+        "contents": "[$(add) Create class](command:ext-luz.createClass)\n\n[$(link) Join with link](command:ext-luz.joinSession)\n\n---\n\next-luz v0.7.1\n\n[$(github) github.com/olivmath/ext-luz](https://github.com/olivmath/ext-luz)"
       }
     ],
     "configuration": {

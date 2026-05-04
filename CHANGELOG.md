@@ -5,6 +5,14 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] — 2026-05-04
+
+### Added
+- Welcome view footer: extension version (`ext-luz v0.7.1`) and a `$(github) github.com/olivmath/ext-luz` link to the repo. Helpful during dogfooding to know which build is running and to jump to issues quickly.
+
+### Notes
+- The version string is hard-coded in `package.json` viewsWelcome (declarative only — no runtime templating). Bumping the package version requires updating the welcome string in the same diff. Future versions might surface this dynamically via a `WebviewViewProvider`.
+
 ## [0.7.0] — 2026-05-04
 
 ### Added
