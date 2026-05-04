@@ -48,6 +48,11 @@ export async function signIn(): Promise<Session> {
 
 export async function signOut(): Promise<void> {
   await setSignedOut(true);
+  // Drop any in-flight createClass pending intent so a sign-in by a
+  // different user doesn't inherit the previous one. Key string mirrors
+  // `PENDING_INTENT_KEY` in `professor/intent.ts` — kept literal to
+  // avoid an import cycle through the professor module.
+  if (ctx) await ctx.globalState.update("ext-luz.pendingIntent", undefined);
   await vscode.authentication.getSession("github", [...SCOPES], {
     clearSessionPreference: true,
     createIfNone: false,

@@ -21,6 +21,7 @@ import { handleRunRequest, testItemFromNode } from "./runRequest";
 import { joinSession, leaveSession } from "./sessionFlow";
 
 export interface RegisterCommandsDeps {
+  context: vscode.ExtensionContext;
   controller: vscode.TestController;
   statusTracker: TestStatusTracker;
   professorProvider: ProfessorTreeProvider;
@@ -172,7 +173,7 @@ function registerSessionCommands(
 function registerClassroomCommands(
   deps: RegisterCommandsDeps
 ): vscode.Disposable[] {
-  const { professorProvider, classroomSync } = deps;
+  const { context, professorProvider, classroomSync } = deps;
   return [
     vscode.commands.registerCommand("ext-luz.classroom.refresh", () => {
       professorProvider.refresh();
@@ -218,7 +219,7 @@ function registerClassroomCommands(
       professorProvider.setFilter(q);
     }),
     vscode.commands.registerCommand("ext-luz.createClass", async () => {
-      const cls = await createClassFlow();
+      const cls = await createClassFlow(context);
       await classroomSync.refresh();
       if (cls) {
         // Reveal the classroom view. Two-step:

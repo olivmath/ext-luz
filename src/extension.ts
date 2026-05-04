@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { installAuthContext } from "./auth/context";
-import { initAuthSession } from "./auth/session";
+import { getCurrentSession, initAuthSession } from "./auth/session";
 import { installStatusBar } from "./auth/statusbar";
 import { installAuthViewLabel } from "./auth/viewLabel";
 import { registerCommands } from "./commands/register";
@@ -14,6 +14,11 @@ import {
 import { discoverWorkspace } from "./forge/discovery";
 import * as log from "./log";
 import { registerDiffSupport } from "./professor/diff";
+import {
+  clearPendingIntent,
+  isExpired,
+  readPendingIntent,
+} from "./professor/intent";
 import { ProfessorTreeProvider } from "./professor/panel";
 import * as profClass from "./professor/profClass";
 import * as profStatus from "./professor/statusBar";
@@ -123,6 +128,7 @@ export async function activate(
 
   context.subscriptions.push(
     ...registerCommands({
+      context,
       controller,
       statusTracker,
       professorProvider,
@@ -163,6 +169,21 @@ export async function activate(
 
   // Trigger initial discovery
   await discoverAll();
+
+  // The Open/Clone branch of `createClass` reloads the window — pick
+  // up where the prof left off if the intent is still fresh and they
+  // are still authenticated.
+  const intent = readPendingIntent(context);
+  if (intent && !isExpired(intent)) {
+    await clearPendingIntent(context);
+    const auth = await getCurrentSession();
+    if (auth) {
+      await vscode.commands.executeCommand("ext-luz.createClass");
+    }
+  } else if (intent) {
+    // Expired or malformed — clear so we don't keep checking.
+    await clearPendingIntent(context);
+  }
 }
 
 export function deactivate(): void {
