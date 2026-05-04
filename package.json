@@ -2,7 +2,7 @@
   "name": "ext-luz",
   "displayName": "ext-luz — Foundry tests",
   "description": "Run your Foundry Solidity tests right from VS Code's Test Explorer",
-  "icon": "img/foundry-logo.png",
+  "icon": "img/luz-logo.png",
   "author": "Miguel Palhas <mpalhas@gmail.com>",
   "contributors": [
     {
@@ -12,7 +12,7 @@
     }
   ],
   "publisher": "olivmath",
-  "version": "0.1.0",
+  "version": "0.1.5",
   "license": "MIT",
   "homepage": "https://github.com/olivmath/ext-luz",
   "repository": {
@@ -63,16 +63,39 @@
     "*"
   ],
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "ext-luz",
+          "title": "ext-luz",
+          "icon": "img/sidebar-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "ext-luz": [
+        {
+          "id": "ext-luz.welcome",
+          "name": "Foundry tests"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "ext-luz.welcome",
+        "contents": "ext-luz feeds your Foundry tests into the [Test Explorer](command:test-explorer.focus).\n\n[Open Test Explorer](command:test-explorer.focus)\n\nMake sure your workspace has a `foundry.toml` at the root and that `forge` is on your PATH."
+      }
+    ],
     "configuration": {
       "type": "object",
       "title": "ext-luz",
       "properties": {
-        "foundryExplorer.logpanel": {
+        "ext-luz.logpanel": {
           "description": "write diagnostic logs to an output panel",
           "type": "boolean",
           "scope": "resource"
         },
-        "foundryExplorer.logfile": {
+        "ext-luz.logfile": {
           "description": "write diagnostic logs to the given file",
           "type": "string",
           "scope": "resource"

@@ -12,11 +12,7 @@ import { Log } from "vscode-test-adapter-util";
 // import { loadFakeTests, runFakeTests } from "./fakeTests";
 import { loadTests, runTests } from "./forge";
 
-/**
- * This class is intended as a starting point for implementing a "real" TestAdapter.
- * The file `README.md` contains further instructions.
- */
-export class FoundryAdapter implements TestAdapter {
+export class ExtLuzAdapter implements TestAdapter {
   private disposables: { dispose(): void }[] = [];
 
   private readonly testsEmitter = new vscode.EventEmitter<
@@ -43,7 +39,7 @@ export class FoundryAdapter implements TestAdapter {
     public readonly workspace: vscode.WorkspaceFolder,
     private readonly log: Log
   ) {
-    this.log.info("Initializing Foundry test adapter");
+    this.log.info("Initializing ext-luz adapter");
 
     this.disposables.push(this.testsEmitter);
     this.disposables.push(this.testStatesEmitter);
@@ -51,7 +47,7 @@ export class FoundryAdapter implements TestAdapter {
   }
 
   async load(): Promise<void> {
-    this.log.info("Loading foundry tests");
+    this.log.info("Loading ext-luz tests");
     this.testsEmitter.fire(<TestLoadStartedEvent>{ type: "started" });
 
     try {
@@ -73,7 +69,7 @@ export class FoundryAdapter implements TestAdapter {
   }
 
   async run(tests: string[]): Promise<void> {
-    this.log.info(`Running foundry tests ${JSON.stringify(tests)}`);
+    this.log.info(`Running ext-luz tests ${JSON.stringify(tests)}`);
 
     this.testStatesEmitter.fire(<TestRunStartedEvent>{
       type: "started",

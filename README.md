@@ -2,14 +2,14 @@
 
 ---
 
-**v0.1 — early beta. Renamed from `foundry-vscode-test-adapter`. Native Test API migration coming in v0.2.**
+**v0.1.x — early beta. Renamed from `foundry-vscode-test-adapter`. Native Test API migration coming in v0.2.**
 
 ---
 
 [foundry]: https://book.getfoundry.sh/
 [test-explorer]: https://marketplace.visualstudio.com/items?itemName=hbenl.vscode-test-explorer
 
-![Screenshot](/img/sample.png)
+![Screenshot](https://raw.githubusercontent.com/olivmath/ext-luz/main/img/sample.png)
 
 Run [Foundry][foundry] Solidity test suites from VS Code's [Test Explorer][test-explorer].
 
