@@ -9,6 +9,7 @@ import {
 } from "./mockData";
 import {
   active as activeClass,
+  makeJoinUrl,
   ProfClass,
   relativeTime,
 } from "./profClass";
@@ -155,7 +156,7 @@ export class ProfessorTreeProvider
     item.id = `recent:${cls.classId}`;
     item.description = `#${cls.classId} · ${relativeTime(cls.createdAt)}`;
     item.iconPath = new vscode.ThemeIcon("history");
-    item.tooltip = `${cls.title}\nrepo: ${cls.baseRepo}\nlink: ${cls.joinUrl}`;
+    item.tooltip = `${cls.title}\nrepo: ${cls.baseRepo}\nlink: ${makeJoinUrl(cls.classId, cls.baseRepo)}`;
     item.contextValue = "recent";
     item.command = {
       command: "ext-luz.openClass",

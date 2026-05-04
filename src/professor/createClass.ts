@@ -96,7 +96,10 @@ export async function createClassFlow(): Promise<ProfClass | undefined> {
 }
 
 export async function copyJoinUrl(cls: ProfClass): Promise<void> {
-  await vscode.env.clipboard.writeText(cls.joinUrl);
+  // Always regenerate from (classId, baseRepo) so classes created on a
+  // previous version pick up the current join-URL format.
+  const url = makeJoinUrl(cls.classId, cls.baseRepo);
+  await vscode.env.clipboard.writeText(url);
   vscode.window.showInformationMessage(
     `Class #${cls.classId} link copied.`
   );
