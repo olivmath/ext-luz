@@ -1,5 +1,6 @@
 {
   "name": "ext-luz",
+  "version": "0.8.5",
   "displayName": "ext-luz — Live Solidity TDD",
   "description": "Live Solidity TDD for VS Code. A Foundry-powered test runner built for instructors teaching test-driven smart contract development.",
   "icon": "img/luz-logo.png",
@@ -12,7 +13,6 @@
     }
   ],
   "publisher": "olivmath",
-  "version": "0.8.5",
   "license": "MIT",
   "homepage": "https://github.com/olivmath/ext-luz",
   "repository": {
