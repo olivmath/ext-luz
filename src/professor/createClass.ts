@@ -108,9 +108,8 @@ export async function copyJoinUrl(cls: ProfClass): Promise<void> {
 export async function endClass(cls: ProfClass): Promise<void> {
   const choice = await vscode.window.showWarningMessage(
     `End class #${cls.classId} (${cls.title})?`,
-    { modal: false },
-    "End class",
-    "Cancel"
+    { modal: true, detail: "Students currently joined will lose the live panel; the class becomes read-only in your Recents." },
+    "End class"
   );
   if (choice !== "End class") return;
   await setActive(undefined);
