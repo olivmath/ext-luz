@@ -128,7 +128,20 @@ export async function activate(
     vscode.commands.registerCommand(
       "ext-luz.openStudentDiff",
       (nick: string, filePath: string) => openStudentDiff(nick, filePath)
-    )
+    ),
+    vscode.commands.registerCommand("ext-luz.toggleMode", async () => {
+      const cfg = vscode.workspace.getConfiguration("ext-luz");
+      const current = cfg.get<string>("mode", "student");
+      const next = current === "professor" ? "student" : "professor";
+      await cfg.update(
+        "mode",
+        next,
+        vscode.ConfigurationTarget.Global
+      );
+      vscode.window.showInformationMessage(
+        `ext-luz: switched to ${next} mode.`
+      );
+    })
   );
 
   // File watcher: re-discover when test files change

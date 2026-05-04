@@ -5,6 +5,18 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] — 2026-05-04
+
+### Changed
+- Welcome view in the ext-luz panel dropped the "open a folder with `foundry.toml`" hint and the `Open Folder` button. The panel is now session-first: a single "Join a class session" call to action, plus a one-click route to professor mode for instructors.
+
+### Added
+- `ext-luz.toggleMode` command — flips `ext-luz.mode` between `student` and `professor`. Available from:
+  - The view title bar (both Student and Classroom views) via the swap icon ($(arrow-swap))
+  - Inside the welcome view as "Switch to professor mode"
+  - The command palette
+- Notification confirms the new mode after toggling.
+
 ## [0.5.0] — 2026-05-04
 
 ### Added — Professor mode (mocked)
