@@ -1,6 +1,7 @@
 import { spawn } from "child_process";
 import * as vscode from "vscode";
 import { apiCall } from "../api/client";
+import { getCurrentSession } from "../auth/session";
 import { errorMessage, isApiError } from "../errors";
 import * as log from "../log";
 import { current as currentSession } from "../session";
@@ -90,9 +91,35 @@ export async function submit(): Promise<void> {
         }
       }
 
+      // The OS keychain may have a different GitHub identity cached
+      // (typically the prof's), which gets the fork push rejected. We
+      // bypass the credential helper by pushing to a one-shot URL that
+      // carries the student's GitHub token inline. Token has `repo` scope
+      // (set in auth/session.ts).
       progress.report({ message: `pushing origin ${branch}` });
+      const auth = await getCurrentSession();
+      if (!auth) {
+        vscode.window.showErrorMessage(
+          "ext-luz: sign in with GitHub to submit."
+        );
+        return;
+      }
+      const originUrl = await readOriginUrl(cwd);
+      if (!originUrl) {
+        vscode.window.showErrorMessage(
+          "ext-luz: origin remote missing — was the session cloned correctly?"
+        );
+        return;
+      }
+      const authedUrl = withGithubToken(originUrl, auth.accessToken);
+      if (!authedUrl) {
+        vscode.window.showErrorMessage(
+          `ext-luz: cannot push to non-GitHub remote ${originUrl}`
+        );
+        return;
+      }
       const push = await git(
-        ["push", "--set-upstream", "origin", branch],
+        ["push", authedUrl, `refs/heads/${branch}:refs/heads/${branch}`],
         cwd
       );
       if (push.code !== 0) {
@@ -102,10 +129,16 @@ export async function submit(): Promise<void> {
         );
         return;
       }
+      // Set the local upstream once the push succeeded so future plain
+      // `git push` from the terminal still tracks origin/<branch>.
+      await git(
+        ["branch", "--set-upstream-to", `origin/${branch}`, branch],
+        cwd
+      );
       log.info(`submit: pushed origin/${branch}`);
 
       const sha = await readHeadSha(cwd);
-      const forkUrl = await readOriginUrl(cwd);
+      const forkUrl = originUrl;
 
       progress.report({ message: "notifying classroom" });
       try {
@@ -145,4 +178,37 @@ async function readOriginUrl(cwd: string): Promise<string | undefined> {
   if (r.code !== 0) return undefined;
   const url = r.stdout.trim();
   return url.length > 0 ? url : undefined;
+}
+
+/**
+ * Rewrite a GitHub remote URL into an HTTPS URL with the access token
+ * embedded as Basic-auth username `x-access-token`. Returns undefined
+ * for non-GitHub remotes so submit can fail with a clear message.
+ */
+export function withGithubToken(
+  originUrl: string,
+  token: string
+): string | undefined {
+  // https://github.com/owner/repo(.git)?
+  const https = originUrl.match(
+    /^https?:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/
+  );
+  if (https) {
+    return `https://x-access-token:${token}@github.com/${https[1]}/${https[2]}.git`;
+  }
+  // git@github.com:owner/repo(.git)?
+  const ssh = originUrl.match(
+    /^git@github\.com:([\w.-]+)\/([\w.-]+?)(?:\.git)?$/
+  );
+  if (ssh) {
+    return `https://x-access-token:${token}@github.com/${ssh[1]}/${ssh[2]}.git`;
+  }
+  // ssh://git@github.com/owner/repo(.git)?
+  const sshProto = originUrl.match(
+    /^ssh:\/\/git@github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?$/
+  );
+  if (sshProto) {
+    return `https://x-access-token:${token}@github.com/${sshProto[1]}/${sshProto[2]}.git`;
+  }
+  return undefined;
 }

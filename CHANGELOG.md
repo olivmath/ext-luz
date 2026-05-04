@@ -5,6 +5,12 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.1] — 2026-05-04
+
+### Fixed
+- **Prof window no longer "enters as student" after a reload.** `session.current()` was reading from `globalState`, which is shared across every VS Code window on the machine. A student session in window A would set `ext-luz.sessionActive=true` in the prof's window B too, hiding the welcome view. `current()` now also requires the open workspace's first folder to match the stored `clonePath` — so each window only sees its own session. `globalState` is still the storage so a session set in the source window is visible in the cloned-folder window after `vscode.openFolder`.
+- **Submit / git push now uses the GitHub access token instead of the OS keychain.** The aluno's push to their own fork was being rejected because the keychain had a different GitHub identity cached (typically the prof's). Submit now constructs a one-shot HTTPS URL with the student's `x-access-token` inline (the token already has `repo` scope from sign-in) and pushes to that URL, then wires up `branch.<name>.upstream` separately so a manual `git push` from the terminal still tracks origin.
+
 ## [0.13.0] — 2026-05-04
 
 ### Added — Workspace-aware "Create class"
