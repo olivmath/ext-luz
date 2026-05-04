@@ -1,4 +1,7 @@
 import * as vscode from "vscode";
+import { installAuthContext } from "./auth/context";
+import { signIn, signOut } from "./auth/session";
+import { installStatusBar } from "./auth/statusbar";
 import { errorMessage } from "./errors";
 import { discoverWorkspace } from "./forge/discovery";
 import { runItem } from "./forge/runner";
@@ -48,6 +51,9 @@ export async function activate(
   // and explicitly opt back in via Recents (or Create class).
   await profClass.setActive(undefined);
   profStatus.init(context);
+
+  const syncAuthContext = installAuthContext(context);
+  const syncStatusBar = installStatusBar(context);
 
   controller = vscode.tests.createTestController("ext-luz", "Foundry");
   context.subscriptions.push(controller);
@@ -104,6 +110,26 @@ export async function activate(
   );
 
   context.subscriptions.push(
+    vscode.commands.registerCommand("ext-luz.signIn", async () => {
+      try {
+        const s = await signIn();
+        await syncAuthContext();
+        await syncStatusBar();
+        vscode.window.showInformationMessage(
+          `ext-luz: signed in as @${s.login}`
+        );
+      } catch (err: unknown) {
+        vscode.window.showErrorMessage(
+          `ext-luz sign-in failed: ${errorMessage(err)}`
+        );
+      }
+    }),
+    vscode.commands.registerCommand("ext-luz.signOut", async () => {
+      await signOut();
+      await syncAuthContext();
+      await syncStatusBar();
+      vscode.window.showInformationMessage("ext-luz: signed out");
+    }),
     vscode.commands.registerCommand("ext-luz.refresh", async () => {
       log.info("Manual refresh triggered");
       statusTracker?.reset();
