@@ -5,6 +5,11 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2] — 2026-05-04
+
+### Changed
+- Welcome footer simplified: version + GitHub icon on a single line (`ext-luz v0.7.2 $(github)`). The previous render had a literal `---` horizontal rule and the GitHub link as a full-width button, which read as another action. Now it's a discreet footer line; clicking the icon still opens the repo (tooltip carries the URL for accessibility).
+
 ## [0.7.1] — 2026-05-04
 
 ### Added
