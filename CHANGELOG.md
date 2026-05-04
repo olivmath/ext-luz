@@ -366,7 +366,7 @@ locally so the UX can be exercised before the backend lands.
 
 ### Changed
 - Migrated to VS Code's native Test API (`vscode.tests.createTestController`).
-- Drops the `hbenl.vscode-test-explorer` extension dependency and `ms-vscode.test-adapter-converter` transitive dependency. ext-luz is now standalone.
+- Drops the legacy third-party Test Explorer dependency. ext-luz is now standalone.
 - Tests now appear in both VS Code's built-in **Testing** view AND the dedicated **ext-luz** panel in the activity bar.
 - `engines.vscode` bumped from `^1.23.0` to `^1.74.0`.
 

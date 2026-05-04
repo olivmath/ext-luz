@@ -4,7 +4,7 @@
 
 ## Goal
 
-Polir a extensão, **migrar da API legada `vscode-test-adapter-api` (hbenl) pra API nativa `vscode.tests.createTestController`** e fechar todos os TODOs do README (exceto `debug tests`, marcado como out-of-scope).
+Polir a extensão, **migrar da API legada `vscode-test-adapter-api` pra API nativa `vscode.tests.createTestController`** e fechar todos os TODOs do README (exceto `debug tests`, marcado como out-of-scope).
 
 Esta é a Fase 1 de três no roadmap maior:
 
@@ -18,7 +18,7 @@ Esta é a Fase 1 de três no roadmap maior:
 
 **In:**
 - Pacote: `ext-luz`, publisher `olivmath`, version `0.1.0`
-- Migração para `vscode.tests.createTestController` (API nativa, sem `hbenl.vscode-test-explorer`)
+- Migração para `vscode.tests.createTestController` (API nativa, sem Test Explorer externo)
 - Discovery via `forge test --list --json`
 - Run/cancel via `spawn` + `CancellationToken`
 - Failure details (`reason`, `decoded_logs`, `counterexample`) via `TestMessage`
@@ -41,7 +41,7 @@ Esta é a Fase 1 de três no roadmap maior:
 |---|---|---|
 | Linguagem | TypeScript strict | Já é o setup atual |
 | Build | `tsc` direto pra `out/` | Setup atual; sem ganho real de bundler pra extensão pequena |
-| Test API | `vscode.tests.createTestController` | API nativa do VS Code 1.59+; remove dependência externa hbenl |
+| Test API | `vscode.tests.createTestController` | API nativa do VS Code 1.59+; remove dependência externa |
 | Process spawn | `child_process.spawn` | Substitui `exec` (sem shell, kill confiável, streaming de stdout) |
 | Forge invocation | `forge test --json [filtros]` | Output estruturado; mantém abordagem atual |
 | Engine mínimo | VS Code `^1.59.0` | Versão onde a `tests` API ficou estável |
