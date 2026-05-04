@@ -2,6 +2,8 @@ import * as vscode from "vscode";
 import { discoverWorkspace } from "./forge/discovery";
 import { runItem } from "./forge/runner";
 import * as log from "./log";
+import { openStudentDiff, registerMockDiff } from "./professor/diff";
+import { ProfessorTreeProvider } from "./professor/panel";
 import * as session from "./session";
 import * as attention from "./student/attention";
 import { cloneRepo, sessionsDir } from "./student/clone";
@@ -12,6 +14,7 @@ import { FoundryTreeProvider, TreeNode } from "./treeView";
 let controller: vscode.TestController | undefined;
 let treeProvider: FoundryTreeProvider | undefined;
 let statusTracker: TestStatusTracker | undefined;
+let professorProvider: ProfessorTreeProvider | undefined;
 
 export async function activate(
   context: vscode.ExtensionContext
@@ -36,6 +39,15 @@ export async function activate(
     treeDataProvider: treeProvider,
   });
   context.subscriptions.push(treeView);
+
+  // v0.5.0 — prof classroom view (mocked) — visible when ext-luz.mode == professor
+  professorProvider = new ProfessorTreeProvider();
+  const classroomView = vscode.window.createTreeView("ext-luz.classroomTree", {
+    treeDataProvider: professorProvider,
+  });
+  context.subscriptions.push(classroomView);
+  registerMockDiff(context);
+  await applyMode();
 
   controller.resolveHandler = async (item) => {
     if (item) return; // we discover everything up-front per workspace folder
@@ -107,7 +119,16 @@ export async function activate(
     vscode.commands.registerCommand("ext-luz.requestAttention", () =>
       attention.toggle()
     ),
-    vscode.commands.registerCommand("ext-luz.leaveSession", () => leaveSession())
+    vscode.commands.registerCommand("ext-luz.leaveSession", () =>
+      leaveSession()
+    ),
+    vscode.commands.registerCommand("ext-luz.classroom.refresh", () => {
+      professorProvider?.refresh();
+    }),
+    vscode.commands.registerCommand(
+      "ext-luz.openStudentDiff",
+      (nick: string, filePath: string) => openStudentDiff(nick, filePath)
+    )
   );
 
   // File watcher: re-discover when test files change
@@ -127,6 +148,9 @@ export async function activate(
       ) {
         log.info("forge configuration changed, re-discovering");
         discoverAll();
+      }
+      if (e.affectsConfiguration("ext-luz.mode")) {
+        applyMode();
       }
     })
   );
@@ -199,6 +223,14 @@ async function refreshSessionContext(): Promise<void> {
     "ext-luz.sessionActive",
     active
   );
+}
+
+async function applyMode(): Promise<void> {
+  const mode = vscode.workspace
+    .getConfiguration("ext-luz")
+    .get<string>("mode", "student");
+  log.info(`applying mode: ${mode}`);
+  await vscode.commands.executeCommand("setContext", "ext-luz.mode", mode);
 }
 
 async function joinSession(): Promise<void> {

@@ -5,6 +5,31 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] — 2026-05-04
+
+### Added — Professor mode (mocked)
+
+ext-luz now ships the front-end of the instructor experience. Real
+classroom data streams in from the backend in v0.7+; this release lets
+the instructor walk the panel and the diff flow against ten fake
+students backed by real GitHub identicons.
+
+- New setting `ext-luz.mode` with values `student` (default) and `professor`. Switching mode swaps the ext-luz sidebar between the test tree and the **Classroom** panel.
+- Classroom panel: ten mock students (real GitHub usernames so identicons render: `octocat`, `torvalds`, `defunkt`, …) with weighted-random statuses (`typing`, `tests-running`, `tests-done`, `attention-requested`, `submitted`), pass/total, score (0–10) and last-activity timestamp.
+- Sort order biases toward attention: `attention-requested` first, `submitted` second, `tests-running`/`typing` next, idle states last.
+- Submitted students expand into a list of mock changed files. Clicking a file opens a side-by-side `vscode.diff` against the original. Backed by a custom `extluz-mock://` `TextDocumentContentProvider` so no temp files are created.
+- Title bar refresh button regenerates the mock classroom (useful for demos).
+
+### Added — Architecture
+- New folder `src/professor/` — `mockData.ts`, `panel.ts`, `diff.ts`.
+- New commands: `ext-luz.classroom.refresh`, `ext-luz.openStudentDiff` (the latter is hidden from the command palette since it requires arguments).
+
+### Changed
+- The student test tree view (`ext-luz.testTree`) is now declared `when: ext-luz.mode != 'professor'`; the new `ext-luz.classroomTree` view takes its place when `ext-luz.mode == 'professor'`. The activity-bar icon and panel remain the same — only the contents swap.
+
+### Notes
+- v0.5.0 still does no backend work. `ext-luz.mode` is per-window and must be flipped manually via settings — auto-detection from session metadata lands with the backend in v0.7+.
+
 ## [0.4.1] — 2026-05-04
 
 ### Added

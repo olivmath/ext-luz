@@ -12,7 +12,7 @@
     }
   ],
   "publisher": "olivmath",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "license": "MIT",
   "homepage": "https://github.com/olivmath/ext-luz",
   "repository": {
@@ -61,10 +61,12 @@
   "activationEvents": [
     "workspaceContains:foundry.toml",
     "onView:ext-luz.testTree",
+    "onView:ext-luz.classroomTree",
     "onCommand:ext-luz.joinSession",
     "onCommand:ext-luz.submit",
     "onCommand:ext-luz.requestAttention",
-    "onCommand:ext-luz.leaveSession"
+    "onCommand:ext-luz.leaveSession",
+    "onCommand:ext-luz.classroom.refresh"
   ],
   "contributes": {
     "viewsContainers": {
@@ -80,7 +82,13 @@
       "ext-luz": [
         {
           "id": "ext-luz.testTree",
-          "name": "Foundry tests"
+          "name": "Foundry tests",
+          "when": "ext-luz.mode != 'professor'"
+        },
+        {
+          "id": "ext-luz.classroomTree",
+          "name": "Classroom",
+          "when": "ext-luz.mode == 'professor'"
         }
       ]
     },
@@ -114,6 +122,15 @@
         "command": "ext-luz.leaveSession",
         "title": "ext-luz: Leave session",
         "icon": "$(sign-out)"
+      },
+      {
+        "command": "ext-luz.classroom.refresh",
+        "title": "ext-luz: Refresh classroom (mock)",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "ext-luz.openStudentDiff",
+        "title": "ext-luz: Open student diff"
       }
     ],
     "menus": {
@@ -137,6 +154,11 @@
           "command": "ext-luz.refresh",
           "when": "view == ext-luz.testTree",
           "group": "navigation@9"
+        },
+        {
+          "command": "ext-luz.classroom.refresh",
+          "when": "view == ext-luz.classroomTree",
+          "group": "navigation"
         }
       ],
       "view/item/context": [
@@ -144,6 +166,12 @@
           "command": "ext-luz.runTest",
           "when": "view == ext-luz.testTree",
           "group": "inline"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "ext-luz.openStudentDiff",
+          "when": "false"
         }
       ]
     },
@@ -177,6 +205,17 @@
           "default": false,
           "description": "Show diagnostic logs in an ext-luz output channel.",
           "scope": "resource"
+        },
+        "ext-luz.mode": {
+          "type": "string",
+          "enum": ["student", "professor"],
+          "enumDescriptions": [
+            "Student view — Foundry test tree, join session, submit, request attention.",
+            "Professor view (mocked in v0.5.0) — classroom panel with student identicons, statuses, scores, submitted diffs."
+          ],
+          "default": "student",
+          "description": "Which side of the live-tdd flow this VS Code window is on. Switching mode swaps the ext-luz sidebar view.",
+          "scope": "window"
         }
       }
     }
