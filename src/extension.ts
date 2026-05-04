@@ -2,6 +2,10 @@ import * as vscode from "vscode";
 import { discoverWorkspace } from "./forge/discovery";
 import { runItem } from "./forge/runner";
 import * as log from "./log";
+import * as session from "./session";
+import * as attention from "./student/attention";
+import { cloneRepo } from "./student/clone";
+import { submit as submitSession } from "./student/submit";
 import { TestStatusTracker } from "./testStatus";
 import { FoundryTreeProvider, TreeNode } from "./treeView";
 
@@ -14,11 +18,18 @@ export async function activate(
 ): Promise<void> {
   log.info("Activating ext-luz");
 
+  session.init(context);
+  attention.init(context);
+
   controller = vscode.tests.createTestController("ext-luz", "Foundry");
   context.subscriptions.push(controller);
 
   statusTracker = new TestStatusTracker();
   context.subscriptions.push({ dispose: () => statusTracker?.dispose() });
+
+  // Tell the package.json `when` clauses whether the current window is
+  // hosting a session, so the welcome view and toolbar can swap accordingly.
+  await refreshSessionContext();
 
   treeProvider = new FoundryTreeProvider(controller, statusTracker);
   const treeView = vscode.window.createTreeView("ext-luz.testTree", {
@@ -90,7 +101,13 @@ export async function activate(
           );
         }
       }
-    })
+    }),
+    vscode.commands.registerCommand("ext-luz.joinSession", () => joinSession()),
+    vscode.commands.registerCommand("ext-luz.submit", () => submitSession()),
+    vscode.commands.registerCommand("ext-luz.requestAttention", () =>
+      attention.toggle()
+    ),
+    vscode.commands.registerCommand("ext-luz.leaveSession", () => leaveSession())
   );
 
   // File watcher: re-discover when test files change
@@ -173,6 +190,101 @@ async function handleRunRequest(
   } finally {
     run.end();
   }
+}
+
+async function refreshSessionContext(): Promise<void> {
+  const active = session.isActiveInWorkspace();
+  await vscode.commands.executeCommand(
+    "setContext",
+    "ext-luz.sessionActive",
+    active
+  );
+}
+
+async function joinSession(): Promise<void> {
+  const repoUrl = await vscode.window.showInputBox({
+    title: "ext-luz — Join a class session",
+    prompt:
+      "Paste a Foundry repository URL (https or ssh). The repo will be cloned locally and opened.",
+    placeHolder: "https://github.com/foundry-rs/forge-template",
+    ignoreFocusOut: true,
+    validateInput: (value) => {
+      const trimmed = value.trim();
+      if (!trimmed) return "URL is required";
+      if (!/^(https?:\/\/|git@|ssh:\/\/|git:\/\/)/.test(trimmed))
+        return "Must be a git URL (https / ssh / git)";
+      return null;
+    },
+  });
+  if (!repoUrl) return;
+
+  const sessionId = session.generateId();
+  const branchName = session.defaultBranchName(sessionId);
+
+  let clonePath: string;
+  try {
+    const result = await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: "ext-luz — joining session",
+        cancellable: false,
+      },
+      (progress) => cloneRepo(repoUrl.trim(), sessionId, progress)
+    );
+    clonePath = result.fsPath;
+  } catch (err: any) {
+    log.error(`clone failed: ${err.message || err}`);
+    vscode.window.showErrorMessage(`ext-luz: clone failed — ${err.message || err}`);
+    return;
+  }
+
+  await session.set({
+    sessionId,
+    repoUrl: repoUrl.trim(),
+    branchName,
+    clonePath,
+    joinedAt: Date.now(),
+  });
+
+  const choice = await vscode.window.showInformationMessage(
+    `ext-luz: cloned to ${clonePath}. Open the session workspace now?`,
+    "Open in This Window",
+    "Open in New Window",
+    "Later"
+  );
+
+  if (choice === "Open in This Window") {
+    await vscode.commands.executeCommand(
+      "vscode.openFolder",
+      vscode.Uri.file(clonePath),
+      false
+    );
+  } else if (choice === "Open in New Window") {
+    await vscode.commands.executeCommand(
+      "vscode.openFolder",
+      vscode.Uri.file(clonePath),
+      true
+    );
+  } else {
+    await refreshSessionContext();
+  }
+}
+
+async function leaveSession(): Promise<void> {
+  const s = session.current();
+  if (!s) {
+    vscode.window.showInformationMessage("ext-luz: no active session.");
+    return;
+  }
+  const choice = await vscode.window.showWarningMessage(
+    `ext-luz: leave session ${s.sessionId}? The local clone at ${s.clonePath} will be kept.`,
+    "Leave",
+    "Cancel"
+  );
+  if (choice !== "Leave") return;
+  await session.clear();
+  await refreshSessionContext();
+  vscode.window.showInformationMessage("ext-luz: session cleared.");
 }
 
 function collectTargets(

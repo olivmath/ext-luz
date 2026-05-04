@@ -12,7 +12,7 @@
     }
   ],
   "publisher": "olivmath",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "license": "MIT",
   "homepage": "https://github.com/olivmath/ext-luz",
   "repository": {
@@ -59,7 +59,12 @@
     "vscode": "^1.74.0"
   },
   "activationEvents": [
-    "workspaceContains:foundry.toml"
+    "workspaceContains:foundry.toml",
+    "onView:ext-luz.testTree",
+    "onCommand:ext-luz.joinSession",
+    "onCommand:ext-luz.submit",
+    "onCommand:ext-luz.requestAttention",
+    "onCommand:ext-luz.leaveSession"
   ],
   "contributes": {
     "viewsContainers": {
@@ -89,14 +94,49 @@
         "command": "ext-luz.runTest",
         "title": "ext-luz: Run test",
         "icon": "$(play)"
+      },
+      {
+        "command": "ext-luz.joinSession",
+        "title": "ext-luz: Join class session",
+        "icon": "$(person-add)"
+      },
+      {
+        "command": "ext-luz.submit",
+        "title": "ext-luz: Submit",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "ext-luz.requestAttention",
+        "title": "ext-luz: Toggle attention request",
+        "icon": "$(bell)"
+      },
+      {
+        "command": "ext-luz.leaveSession",
+        "title": "ext-luz: Leave session",
+        "icon": "$(sign-out)"
       }
     ],
     "menus": {
       "view/title": [
         {
+          "command": "ext-luz.joinSession",
+          "when": "view == ext-luz.testTree && !ext-luz.sessionActive",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ext-luz.submit",
+          "when": "view == ext-luz.testTree && ext-luz.sessionActive",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ext-luz.leaveSession",
+          "when": "view == ext-luz.testTree && ext-luz.sessionActive",
+          "group": "navigation@2"
+        },
+        {
           "command": "ext-luz.refresh",
           "when": "view == ext-luz.testTree",
-          "group": "navigation"
+          "group": "navigation@9"
         }
       ],
       "view/item/context": [
@@ -107,6 +147,12 @@
         }
       ]
     },
+    "viewsWelcome": [
+      {
+        "view": "ext-luz.testTree",
+        "contents": "No Foundry tests found in this workspace.\n\n[$(person-add) Join a class session](command:ext-luz.joinSession)\n\nOr open a folder with `foundry.toml` at the root.\n\n[Open Folder](command:vscode.openFolder)"
+      }
+    ],
     "configuration": {
       "type": "object",
       "title": "ext-luz",

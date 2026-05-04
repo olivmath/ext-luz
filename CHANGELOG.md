@@ -5,6 +5,35 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] — 2026-05-03
+
+### Added — Student session flow (mocked)
+
+ext-luz now ships the front-end pieces of the live-tdd student experience.
+Backend wiring (real session validation, GitHub App push, instructor sync)
+is still ahead — this release lets a student walk through the full flow
+locally so the UX can be exercised before the backend lands.
+
+- **Join a class session**: `ext-luz.joinSession` — pastes a Foundry repo URL into an input box, `git clone`s it under `~/ext-luz-sessions/<repo>-<sessionId>` (with progress notification), and offers to open the cloned folder in this window or a new one.
+- **Submit**: `ext-luz.submit` — `git add -A` + `git commit` on a `student/<sessionId>` branch. v0.4.0 stops at the local commit and shows a notification; the actual push goes through the backend in v0.7+.
+- **Request attention**: `ext-luz.requestAttention` — toggles a status bar bell (`$(bell)` ↔ `$(bell-dot)` with warning background). Mocked broadcast for now.
+- **Leave session**: `ext-luz.leaveSession` — clears state; the local clone is preserved.
+
+### Added — UI plumbing
+- New view container toolbar buttons swap based on session state: `$(person-add)` Join when no session, `$(cloud-upload)` Submit + `$(sign-out)` Leave when a session is active. Driven by the `ext-luz.sessionActive` context key.
+- Welcome view in the ext-luz panel when no Foundry tests are found: "Join a class session" + "Open Folder" actions.
+- Status bar item shows attention state (left side, priority 100).
+
+### Added — Architecture
+- New module `src/session.ts` — session state in `globalState`, scoped to the matching workspace via `clonePath`.
+- New folder `src/student/` — `clone.ts`, `submit.ts`, `attention.ts`. All mocked-but-real: actual git operations, no fake data.
+
+### Changed
+- Activation events extended: `onView:ext-luz.testTree`, `onCommand:ext-luz.joinSession`, `onCommand:ext-luz.submit`, etc. The extension now activates from any of these even without a `foundry.toml` workspace open.
+
+### Notes
+- This is the first piece of the live-tdd roadmap. Subsequent releases plug in the prof panel (v0.5.0), the Supabase backend (v0.6.0), and finally wire prof + student through it (v0.7.0+).
+
 ## [0.3.1] — 2026-05-03
 
 ### Fixed
