@@ -1,0 +1,4 @@
+-- ext-luz seed data, v0.6.0 scaffold
+--
+-- Empty for now. v0.7+ may add fixture sessions / students for local
+-- development against `supabase start`.

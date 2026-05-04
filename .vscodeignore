@@ -3,6 +3,7 @@
 .vscode/**
 src/**
 docs/**
+supabase/**
 node_modules/@types/**
 **/*.map
 *.vsix
