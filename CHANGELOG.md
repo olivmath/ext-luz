@@ -5,6 +5,21 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0] — 2026-05-04
+
+### Added — Workspace-aware "Create class"
+The prof's `Create class` flow now reads the active workspace instead of asking for `owner/repo`. When the workspace is already a Foundry repo with a GitHub `origin` remote, the command jumps straight to the title prompt and creates the class. When it isn't, a QuickPick offers to **Open existing folder** or **Clone GitHub repo**, persists a 5-minute pending intent in `globalState`, and reloads the window — `activate()` re-fires `Create class` automatically so the prof lands on the working flow without re-clicking.
+
+- New `professor/foundryDetect.ts`: probes `foundry.toml` in the first workspace folder and parses `git remote get-url origin` (https / `git@` / `ssh://` / `git://`).
+- New `professor/intent.ts`: `globalState`-backed pending intent under `ext-luz.pendingIntent` with a 5-minute TTL and defensive shape checks.
+- New `professor/openOrClone.ts`: QuickPick + Open Folder branch + Clone branch (inline `git clone --progress` into `~/ext-luz-classes/<repoName>`).
+- `professor/createClass.ts` refactored: branches on the detection result, drops the `owner/repo` input, and only asks for the title in the happy path.
+- `auth/session.ts` clears the pending intent on `signOut` so a different account doesn't inherit it.
+- 29 new vitest cases covering the GitHub URL parser and the intent storage / TTL boundary.
+
+### Changed — Hard fails for non-publishable repos
+Creating a class now **requires** an `origin` remote pointing at GitHub. Repos with no remote, a non-GitHub remote, or an unparseable GitHub remote surface an actionable error and abort — no fallback into the Open/Clone helper. The student flow is untouched.
+
 ## [0.12.1] — 2026-05-04
 
 ### Fixed
