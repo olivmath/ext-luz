@@ -19,18 +19,23 @@ function repoNameFromUrl(url: string): string {
   return m?.[1] || "repo";
 }
 
-export function targetPathFor(repoUrl: string, sessionId: string): string {
+export function targetPathFor(
+  repoUrl: string,
+  sessionId: string,
+  parentDir: string = sessionsDir()
+): string {
   const repoName = repoNameFromUrl(repoUrl);
-  return path.join(sessionsDir(), `${repoName}-${sessionId}`);
+  return path.join(parentDir, `${repoName}-${sessionId}`);
 }
 
 export async function cloneRepo(
   repoUrl: string,
   sessionId: string,
+  parentDir: string,
   progress: vscode.Progress<{ message?: string; increment?: number }>
 ): Promise<CloneResult> {
-  const fsPath = targetPathFor(repoUrl, sessionId);
-  await vscode.workspace.fs.createDirectory(vscode.Uri.file(sessionsDir()));
+  const fsPath = targetPathFor(repoUrl, sessionId, parentDir);
+  await vscode.workspace.fs.createDirectory(vscode.Uri.file(parentDir));
 
   progress.report({ message: `Cloning ${repoUrl}` });
   log.info(`git clone ${repoUrl} ${fsPath}`);

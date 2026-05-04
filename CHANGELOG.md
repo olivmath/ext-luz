@@ -5,6 +5,11 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] — 2026-05-04
+
+### Added
+- Join Session now prompts for a **parent folder** before cloning, instead of forcing `~/ext-luz-sessions/`. The folder picker still defaults to `~/ext-luz-sessions/` so the previous behaviour is one Enter away — but students can drop the clone next to their existing projects when they prefer.
+
 ## [0.4.0] — 2026-05-03
 
 ### Added — Student session flow (mocked)

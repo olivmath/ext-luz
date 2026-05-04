@@ -4,7 +4,7 @@ import { runItem } from "./forge/runner";
 import * as log from "./log";
 import * as session from "./session";
 import * as attention from "./student/attention";
-import { cloneRepo } from "./student/clone";
+import { cloneRepo, sessionsDir } from "./student/clone";
 import { submit as submitSession } from "./student/submit";
 import { TestStatusTracker } from "./testStatus";
 import { FoundryTreeProvider, TreeNode } from "./treeView";
@@ -218,6 +218,24 @@ async function joinSession(): Promise<void> {
   });
   if (!repoUrl) return;
 
+  // Ask where to put the clone. Default to ~/ext-luz-sessions/, but let
+  // the user pick anywhere — including their existing dev folder.
+  const defaultDir = vscode.Uri.file(sessionsDir());
+  await vscode.workspace.fs.createDirectory(defaultDir).then(
+    () => undefined,
+    () => undefined
+  );
+  const picked = await vscode.window.showOpenDialog({
+    canSelectFiles: false,
+    canSelectFolders: true,
+    canSelectMany: false,
+    defaultUri: defaultDir,
+    openLabel: "Clone here",
+    title: "ext-luz — choose where to clone the session repo",
+  });
+  if (!picked || picked.length === 0) return;
+  const parentDir = picked[0].fsPath;
+
   const sessionId = session.generateId();
   const branchName = session.defaultBranchName(sessionId);
 
@@ -229,7 +247,7 @@ async function joinSession(): Promise<void> {
         title: "ext-luz — joining session",
         cancellable: false,
       },
-      (progress) => cloneRepo(repoUrl.trim(), sessionId, progress)
+      (progress) => cloneRepo(repoUrl.trim(), sessionId, parentDir, progress)
     );
     clonePath = result.fsPath;
   } catch (err: any) {
