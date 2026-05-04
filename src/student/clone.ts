@@ -28,6 +28,12 @@ export function targetPathFor(
   return path.join(parentDir, `${repoName}-${sessionId}`);
 }
 
+/**
+ * Clone a repo (typically the student's fork URL produced by
+ * `ensureFork`) to `<parentDir>/<repoName>-<sessionId>` and return the
+ * resolved path. Progress lines from `git clone --progress` flow into
+ * the VS Code progress notification and the debug log.
+ */
 export async function cloneRepo(
   repoUrl: string,
   sessionId: string,
@@ -38,7 +44,7 @@ export async function cloneRepo(
   await vscode.workspace.fs.createDirectory(vscode.Uri.file(parentDir));
 
   progress.report({ message: `Cloning ${repoUrl}` });
-  log.info(`git clone ${repoUrl} ${fsPath}`);
+  log.info(`clone start: ${repoUrl} → ${fsPath}`);
 
   return new Promise<CloneResult>((resolve, reject) => {
     const proc = spawn("git", ["clone", "--progress", repoUrl, fsPath]);
@@ -48,10 +54,17 @@ export async function cloneRepo(
       stderr += chunk;
       // git emits progress lines on stderr — surface the most recent
       const lastLine = chunk.trim().split(/\r|\n/).filter(Boolean).pop();
-      if (lastLine) progress.report({ message: lastLine });
+      if (lastLine) {
+        progress.report({ message: lastLine });
+        log.debug(`clone: ${lastLine}`);
+      }
     });
-    proc.on("error", (err: NodeJS.ErrnoException) => reject(err));
+    proc.on("error", (err: NodeJS.ErrnoException) => {
+      log.error(`clone spawn error: ${err.message}`);
+      reject(err);
+    });
     proc.on("close", (code: number | null) => {
+      log.info(`clone done: exit=${code} ${repoUrl}`);
       if (code !== 0) {
         reject(new Error(`git clone exited ${code}\n${stderr}`));
       } else {

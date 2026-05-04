@@ -78,6 +78,28 @@ export class TestStatusTracker {
     return "idle";
   }
 
+  /**
+   * Count leaf-level statuses across the given test items (recursing
+   * into children). Used to summarize a run for the classroom event.
+   */
+  countLeaves(items: Iterable<vscode.TestItem>): {
+    passed: number;
+    total: number;
+  } {
+    let passed = 0;
+    let total = 0;
+    const visit = (item: vscode.TestItem): void => {
+      if (item.children.size === 0) {
+        total += 1;
+        if (this.get(item.id) === "passed") passed += 1;
+      } else {
+        item.children.forEach((c) => visit(c));
+      }
+    };
+    for (const it of items) visit(it);
+    return { passed, total };
+  }
+
   dispose(): void {
     this._onDidChange.dispose();
   }

@@ -5,6 +5,35 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] — 2026-05-04
+
+### Added — Live Supabase backend
+ext-luz now talks to a real Supabase backend instead of mock data. Joining a class hits live edge functions, the classroom panel updates via Supabase Realtime, submits push to the student's GitHub fork, and edits stream as typing events to the prof.
+
+- Edge functions deployed: `session-create`, `session-join`, `session-get`, `event-typing`, `event-tests`, `event-attention`, `event-submit` — all auth-gated by GitHub bearer.
+- Realtime subscription via `@supabase/supabase-js` `postgres_changes` on the `events` table; the prof panel renders deltas as students join, type, run tests, ask for attention, and submit.
+- Heartbeat: `onDidChangeTextDocument` debounced 3s emits `event-typing`. Typing status decays after 30s of quiet client-side.
+- Real submit: `git push origin student/<sessionId>` to the student's fork (created via `POST /repos/{owner}/{repo}/forks`), then `event-submit` records sha + fork URL + branch.
+- Side-by-side diff for prof: `extluz-gh:` content provider pulls files from the GitHub Contents API, no local clone of the fork required.
+- Verbose logs: `src/log.ts` exposes `debug/info/warn/error`. `info`, `warn`, `error` always write to the `ext-luz` Output channel; `debug` is gated by the `ext-luz.logpanel` setting. API client logs every request URL, latency, and status (without the bearer token) when `logpanel` is on.
+- New dep: `@supabase/supabase-js ^2.105.1`.
+
+### Removed — All mock paths
+- `admin/test` demo shortcut (Create class) — gone.
+- `test` mock-join shortcut (Join with link) — gone.
+- `MockDiffProvider`, `joinMockSession`, `src/professor/mockData.ts` — gone.
+- The 10 fake students that populated `admin/test` classes — gone.
+
+Real classes start empty and populate as students join through the real backend. Use a real `owner/repo` and a real student account to exercise the flow.
+
+### Changed — Breaking
+- **GitHub OAuth scope bumped `read:user` → `repo`.** After upgrading, sign out and sign back in; VS Code will re-prompt for repository permissions (needed to fork base repos and push student branches).
+- API errors now throw `ApiError` (`src/errors.ts`) carrying `status` + parsed body so callers can branch on the failure mode.
+
+### Schema
+- `events` table added to the `supabase_realtime` publication with `replica identity full`.
+- RLS deny-all on `sessions`/`students`/`events`. Edge functions use the service role and bypass RLS; the policies block direct anon-key access as defense in depth.
+
 ## [0.9.1] — 2026-05-04
 
 ### Fixed

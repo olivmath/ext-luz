@@ -1,6 +1,6 @@
 {
   "name": "ext-luz",
-  "version": "0.11.2",
+  "version": "0.12.0",
   "displayName": "ext-luz — Live Solidity TDD",
   "description": "Live Solidity TDD for VS Code. A Foundry-powered test runner built for instructors teaching test-driven smart contract development.",
   "icon": "img/luz-logo.png",
@@ -48,6 +48,9 @@
     "publish": "vsce publish",
     "test": "vitest run",
     "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.105.1"
   },
   "devDependencies": {
     "@types/node": "^18.19.0",

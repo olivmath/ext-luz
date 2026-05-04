@@ -1,89 +1,178 @@
 import * as vscode from "vscode";
+import { getCurrentSession } from "../auth/session";
+import { errorMessage } from "../errors";
+import * as log from "../log";
+import { active as activeClass } from "./profClass";
+import { ProfessorTreeProvider } from "./panel";
 
 /**
- * v0.5.0 mock — surfaces a fake side-by-side diff for a submitted file.
- * Real diffs come from the backend git fetch in v0.7+.
+ * Custom URI scheme used to surface raw GitHub file content to VS Code's
+ * built-in `vscode.diff` command. Path format:
  *
- * URI scheme: extluz-mock:<side>/<nick>/<filePath>
- *   side  ∈ "original" | "student"
- *   nick  is the student's GitHub login
+ *   extluz-gh:/<owner>/<repo>/<ref>/<path>
+ *
+ * The provider fetches the raw bytes via the GitHub Contents API, with
+ * the user's OAuth token. Cached aggressively because compare diffs are
+ * read-only snapshots — students push, prof clicks, content for that
+ * commit never changes.
  */
-export const MOCK_SCHEME = "extluz-mock";
+export const GH_SCHEME = "extluz-gh";
 
-const ORIGINAL_TEMPLATE = `// ORIGINAL — base repo content
-// (mock for v0.5.0; real diffs land in v0.7+ once the backend is in)
+const GITHUB_API = "https://api.github.com";
 
-contract Counter {
-    uint256 public count;
-
-    function increment() public {
-        count += 1;
-    }
-}
-`;
-
-const STUDENT_TEMPLATE = (nick: string) => `// STUDENT VERSION — submitted by @${nick}
-// (mock for v0.5.0; real diffs land in v0.7+ once the backend is in)
-
-contract Counter {
-    uint256 public count;
-    address public owner;
-
-    constructor() {
-        owner = msg.sender;
-    }
-
-    function increment() public {
-        require(msg.sender == owner, "not owner");
-        count += 1;
-    }
-}
-`;
-
-type DiffSide = "original" | "student";
-
-function isDiffSide(value: string | undefined): value is DiffSide {
-  return value === "original" || value === "student";
+interface RepoCoords {
+  owner: string;
+  repo: string;
 }
 
-export class MockDiffProvider implements vscode.TextDocumentContentProvider {
-  provideTextDocumentContent(uri: vscode.Uri): string {
-    // Path starts with `/` after parse; trim it
-    const segments = uri.path.replace(/^\//, "").split("/");
-    const side = segments[0];
-    const nick = segments[1] || "anon";
-    if (isDiffSide(side) && side === "student") return STUDENT_TEMPLATE(nick);
-    return ORIGINAL_TEMPLATE;
-  }
-}
+let providerRef: GithubContentProvider | undefined;
+let panelRef: ProfessorTreeProvider | undefined;
 
-export function registerMockDiff(
-  context: vscode.ExtensionContext
+/**
+ * Wire the diff support: registers a content provider for the
+ * `extluz-gh:` scheme and stores a handle to the panel so the diff
+ * command can resolve student fork metadata.
+ */
+export function registerDiffSupport(
+  context: vscode.ExtensionContext,
+  panel: ProfessorTreeProvider
 ): void {
+  panelRef = panel;
+  const provider = new GithubContentProvider();
+  providerRef = provider;
   context.subscriptions.push(
-    vscode.workspace.registerTextDocumentContentProvider(
-      MOCK_SCHEME,
-      new MockDiffProvider()
-    )
+    vscode.workspace.registerTextDocumentContentProvider(GH_SCHEME, provider)
   );
 }
 
+class GithubContentProvider implements vscode.TextDocumentContentProvider {
+  private readonly cache = new Map<string, string>();
+  private readonly _onDidChange = new vscode.EventEmitter<vscode.Uri>();
+  readonly onDidChange = this._onDidChange.event;
+
+  async provideTextDocumentContent(uri: vscode.Uri): Promise<string> {
+    const key = uri.toString();
+    const cached = this.cache.get(key);
+    if (cached !== undefined) return cached;
+
+    const parts = uri.path.replace(/^\//, "").split("/");
+    if (parts.length < 4) {
+      log.warn(`extluz-gh: bad uri ${uri.toString()}`);
+      return "";
+    }
+    const owner = parts[0]!;
+    const repo = parts[1]!;
+    const ref = parts[2]!;
+    const filePath = parts.slice(3).join("/");
+
+    const session = await getCurrentSession();
+    if (!session) {
+      log.warn("extluz-gh: not authenticated");
+      return "";
+    }
+
+    const url = `${GITHUB_API}/repos/${owner}/${repo}/contents/${encodeURIComponent(
+      filePath
+    ).replace(/%2F/g, "/")}?ref=${encodeURIComponent(ref)}`;
+    log.debug(`extluz-gh: GET ${owner}/${repo}@${ref} ${filePath}`);
+    try {
+      const r = await fetch(url, {
+        headers: {
+          accept: "application/vnd.github.raw",
+          authorization: `token ${session.accessToken}`,
+          "x-github-api-version": "2022-11-28",
+        },
+      });
+      if (r.status === 404) {
+        log.debug(
+          `extluz-gh: 404 ${owner}/${repo}@${ref} ${filePath} (treated as empty)`
+        );
+        this.cache.set(key, "");
+        return "";
+      }
+      if (!r.ok) {
+        const text = await r.text().catch(() => "");
+        log.error(`extluz-gh: ${r.status} ${r.statusText}: ${text}`);
+        return `// ext-luz: failed to load ${filePath} (${r.status})`;
+      }
+      const text = await r.text();
+      this.cache.set(key, text);
+      return text;
+    } catch (err: unknown) {
+      log.error(`extluz-gh: fetch failed: ${errorMessage(err)}`);
+      return `// ext-luz: fetch failed for ${filePath}`;
+    }
+  }
+}
+
+/**
+ * Open a side-by-side diff for `<file>` between the prof's base repo
+ * (`main`) and the student's submission branch on their fork.
+ */
 export async function openStudentDiff(
   nick: string,
   filePath: string
 ): Promise<void> {
+  if (!providerRef) {
+    vscode.window.showErrorMessage(
+      "ext-luz: diff provider not initialized."
+    );
+    return;
+  }
+  const cls = activeClass();
+  const student = panelRef?.studentByNick(nick);
+  if (!cls || !student || !student.forkUrl || !student.branchName) {
+    vscode.window.showWarningMessage(
+      `ext-luz: missing fork/branch metadata for @${nick}.`
+    );
+    return;
+  }
+
+  const baseRepo = parseRepo(cls.baseRepo);
+  const fork = parseRepo(student.forkUrl);
+  if (!baseRepo || !fork) {
+    vscode.window.showErrorMessage(
+      `ext-luz: could not parse repo coords (base=${cls.baseRepo}, fork=${student.forkUrl})`
+    );
+    return;
+  }
+
   const left = vscode.Uri.from({
-    scheme: MOCK_SCHEME,
-    path: `/original/_/${filePath}`,
+    scheme: GH_SCHEME,
+    path: `/${baseRepo.owner}/${baseRepo.repo}/main/${filePath}`,
   });
   const right = vscode.Uri.from({
-    scheme: MOCK_SCHEME,
-    path: `/student/${nick}/${filePath}`,
+    scheme: GH_SCHEME,
+    path: `/${fork.owner}/${fork.repo}/${student.branchName}/${filePath}`,
   });
+
+  log.info(
+    `diff: ${baseRepo.owner}/${baseRepo.repo}@main ↔ ${fork.owner}/${fork.repo}@${student.branchName} ${filePath}`
+  );
+
   await vscode.commands.executeCommand(
     "vscode.diff",
     left,
     right,
-    `${filePath} — original ↔ @${nick}`
+    `${filePath} — base ↔ @${nick}`
   );
+}
+
+function parseRepo(input: string): RepoCoords | undefined {
+  if (!input) return undefined;
+  // Short form: owner/repo
+  const short = input.match(/^([\w.-]+)\/([\w.-]+?)(?:\.git)?$/);
+  if (short) return { owner: short[1]!, repo: short[2]! };
+
+  // SSH form: git@github.com:owner/repo(.git)?
+  const ssh = input.match(/^git@github\.com:([\w.-]+)\/([\w.-]+?)(?:\.git)?$/);
+  if (ssh) return { owner: ssh[1]!, repo: ssh[2]! };
+
+  // HTTPS form: https://github.com/owner/repo(.git)?
+  const https = input.match(
+    /^https?:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/
+  );
+  if (https) return { owner: https[1]!, repo: https[2]! };
+
+  return undefined;
 }

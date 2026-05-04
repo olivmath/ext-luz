@@ -1,10 +1,15 @@
 import * as vscode from "vscode";
 import { apiCall } from "./api/client";
 import { installAuthContext } from "./auth/context";
-import { initAuthSession, signIn, signOut } from "./auth/session";
+import {
+  getCurrentSession,
+  initAuthSession,
+  signIn,
+  signOut,
+} from "./auth/session";
 import { installStatusBar } from "./auth/statusbar";
 import { installAuthViewLabel } from "./auth/viewLabel";
-import { errorMessage } from "./errors";
+import { errorMessage, isApiError } from "./errors";
 import { discoverWorkspace } from "./forge/discovery";
 import { runItem } from "./forge/runner";
 import * as log from "./log";
@@ -13,20 +18,28 @@ import {
   createClassFlow,
   endClass,
 } from "./professor/createClass";
-import { openStudentDiff, registerMockDiff } from "./professor/diff";
+import { openStudentDiff, registerDiffSupport } from "./professor/diff";
 import { ClassroomNode, ProfessorTreeProvider } from "./professor/panel";
 import * as profClass from "./professor/profClass";
 import * as profStatus from "./professor/statusBar";
 import * as session from "./session";
 import * as attention from "./student/attention";
 import { cloneRepo, sessionsDir } from "./student/clone";
+import { ensureFork } from "./student/fork";
+import { startHeartbeat } from "./student/heartbeat";
 import { submit as submitSession } from "./student/submit";
+import { emitTestsEvent } from "./student/testsEvent";
 import { TestStatusTracker } from "./testStatus";
 import { FoundryTreeProvider, TreeNode } from "./treeView";
 
 interface ExtensionPackageJSON {
   version: string;
   [key: string]: unknown;
+}
+
+interface SessionJoinResponse {
+  baseRepo?: string;
+  sessionId?: string;
 }
 
 function packageJsonOf(extension: vscode.Extension<unknown>): ExtensionPackageJSON {
@@ -38,6 +51,7 @@ let treeProvider: FoundryTreeProvider | undefined;
 let statusTracker: TestStatusTracker | undefined;
 let professorProvider: ProfessorTreeProvider | undefined;
 let classroomViewRef: vscode.TreeView<ClassroomNode> | undefined;
+let heartbeat: vscode.Disposable | undefined;
 
 export async function activate(
   context: vscode.ExtensionContext
@@ -74,6 +88,7 @@ export async function activate(
   // without a manual click on the activity bar.
   if (session.isActiveInWorkspace()) {
     await vscode.commands.executeCommand("workbench.view.extension.ext-luz");
+    syncHeartbeat(context);
   }
 
   treeProvider = new FoundryTreeProvider(controller, statusTracker);
@@ -83,6 +98,7 @@ export async function activate(
   context.subscriptions.push(treeView);
 
   professorProvider = new ProfessorTreeProvider();
+  context.subscriptions.push(professorProvider);
   const classroomView = vscode.window.createTreeView("ext-luz.classroomTree", {
     treeDataProvider: professorProvider,
   });
@@ -98,7 +114,7 @@ export async function activate(
   const syncAuthLabel = installAuthViewLabel(context, treeView, baseTitle);
   // Initial classroom title; updated dynamically by refreshClassroomContext.
   classroomView.title = baseTitle;
-  registerMockDiff(context);
+  registerDiffSupport(context, professorProvider);
 
   controller.resolveHandler = async (item) => {
     if (item) return; // we discover everything up-front per workspace folder
@@ -325,14 +341,16 @@ export async function activate(
           log.warn(`ext-luz URI handler: unknown path ${uri.path}`);
           return;
         }
-        const repo = new URLSearchParams(uri.query).get("repo");
-        if (!repo) {
+        const params = new URLSearchParams(uri.query);
+        const sessionId = params.get("id");
+        const repo = params.get("repo");
+        if (!sessionId) {
           vscode.window.showErrorMessage(
-            "ext-luz: join link missing 'repo' parameter."
+            "ext-luz: join link missing 'id' parameter."
           );
           return;
         }
-        await joinSessionWithRepo(repo);
+        await joinSessionWithId(sessionId, repo ?? undefined);
       },
     })
   );
@@ -367,6 +385,10 @@ export async function activate(
 }
 
 export function deactivate(): void {
+  if (heartbeat) {
+    heartbeat.dispose();
+    heartbeat = undefined;
+  }
   log.dispose();
 }
 
@@ -394,6 +416,7 @@ async function handleRunRequest(
     statusTracker.resetForItem(item);
   }
 
+  const startedAt = Date.now();
   try {
     for (const item of targets) {
       if (token.isCancellationRequested) {
@@ -415,16 +438,25 @@ async function handleRunRequest(
     }
   } finally {
     run.end();
+    // After the run completes, surface the aggregate score to the
+    // classroom event stream so the prof's panel updates live.
+    const active = session.current();
+    if (active && statusTracker) {
+      const { passed, total } = statusTracker.countLeaves(targets);
+      if (total > 0) {
+        emitTestsEvent({
+          sessionId: active.sessionId,
+          passed,
+          total,
+          durationMs: Date.now() - startedAt,
+        });
+      }
+    }
   }
 }
 
 async function refreshSessionContext(): Promise<void> {
-  // sessionActive == there is *any* active session in globalState. The
-  // earlier `isActiveInWorkspace()` check (only true if the open
-  // workspace folder matched session.clonePath) was too strict and
-  // silently dropped the title-bar icons whenever the path comparison
-  // tripped (e.g., normalized vs raw fsPath, mock session opened in a
-  // window without a workspace folder, etc.).
+  // sessionActive == there is *any* active session in globalState.
   const active = session.current() !== undefined;
   await vscode.commands.executeCommand(
     "setContext",
@@ -457,7 +489,9 @@ async function refreshClassroomContext(): Promise<void> {
       delete (classroomViewRef as { description?: string }).description;
     }
   }
-  professorProvider?.refresh();
+  if (professorProvider) {
+    await professorProvider.setActiveClass(cls);
+  }
   profStatus.refresh();
 }
 
@@ -465,81 +499,149 @@ async function joinSession(): Promise<void> {
   const input = await vscode.window.showInputBox({
     title: "ext-luz — Join a class session",
     prompt:
-      "Paste a vscode:// join link from the instructor — or a git repo URL — or type 'test' for a mock session.",
+      "Paste a vscode:// join link from the instructor.",
     placeHolder: "vscode://olivmath.ext-luz/join?id=...",
     ignoreFocusOut: true,
     validateInput: (value) => {
       const trimmed = value.trim();
       if (!trimmed) return "URL is required";
-      if (trimmed === "test") return null;
       if (trimmed.startsWith("vscode://olivmath.ext-luz/join")) return null;
-      if (!/^(https?:\/\/|git@|ssh:\/\/|git:\/\/)/.test(trimmed))
-        return "Must be a vscode:// join link or a git URL";
-      return null;
+      return "Must be a vscode:// join link";
     },
   });
   if (!input) return;
 
   const trimmed = input.trim();
-
-  // Mock shortcut — skip the folder picker and the actual clone; drop a
-  // fake session in globalState so the title-bar swap (Submit / Leave)
-  // and the rest of the wiring exercise as if a real session were active.
-  if (trimmed === "test") {
-    await joinMockSession();
+  const parsed = parseJoinUri(trimmed);
+  if (!parsed?.id) {
+    vscode.window.showErrorMessage(
+      "ext-luz: join link missing 'id' — ask the instructor for a fresh link."
+    );
     return;
   }
 
-  let cloneUrl: string;
-  if (trimmed.startsWith("vscode://olivmath.ext-luz/join")) {
-    const extracted = repoFromJoinUri(trimmed);
-    if (!extracted) {
-      vscode.window.showErrorMessage(
-        "ext-luz: join link missing 'repo' — ask the instructor for a fresh link."
-      );
-      return;
-    }
-    cloneUrl = extracted;
-  } else {
-    cloneUrl = trimmed;
-  }
-
-  await joinSessionWithRepo(cloneUrl);
+  await joinSessionWithId(parsed.id, parsed.repo);
 }
 
-async function joinMockSession(): Promise<void> {
-  const currentFolder = vscode.workspace.workspaceFolders?.[0];
-  await session.set({
-    sessionId: "mock",
-    repoUrl: "test://mock",
-    branchName: "student/mock",
-    clonePath: currentFolder?.uri.fsPath ?? "/tmp/ext-luz-mock-session",
-    joinedAt: Date.now(),
-  });
-  await refreshSessionContext();
-  await vscode.commands.executeCommand("workbench.view.extension.ext-luz");
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  try {
-    await vscode.commands.executeCommand("ext-luz.testTree.focus");
-  } catch (err: unknown) {
-    log.warn(`could not focus testTree: ${errorMessage(err)}`);
-  }
-  vscode.window.showInformationMessage(
-    "ext-luz: mock student session active."
-  );
+interface ParsedJoin {
+  id: string | undefined;
+  repo: string | undefined;
 }
 
-function repoFromJoinUri(joinUri: string): string | undefined {
+function parseJoinUri(joinUri: string): ParsedJoin | undefined {
   try {
     const uri = vscode.Uri.parse(joinUri);
     const params = new URLSearchParams(uri.query);
-    return params.get("repo") ?? undefined;
+    return {
+      id: params.get("id") ?? undefined,
+      repo: params.get("repo") ?? undefined,
+    };
   } catch {
     return undefined;
   }
 }
 
-async function joinSessionWithRepo(cloneUrl: string): Promise<void> {
+async function joinSessionWithId(
+  sessionId: string,
+  repoHint: string | undefined
+): Promise<void> {
+  // 1. Auth — required for both `session-join` and `ensureFork`.
+  const auth = await getCurrentSession();
+  if (!auth) {
+    const choice = await vscode.window.showWarningMessage(
+      "ext-luz: sign in with GitHub before joining.",
+      "Sign in"
+    );
+    if (choice === "Sign in") {
+      await vscode.commands.executeCommand("ext-luz.signIn");
+    }
+    return;
+  }
+
+  // 2. Hit the backend. The function validates the class and records the
+  //    student's `joined` event. Falls back to the URL hint if the
+  //    function isn't deployed yet.
+  let baseRepo: string | undefined = repoHint;
+  try {
+    const r = await apiCall<SessionJoinResponse>("session-join", {
+      sessionId,
+    });
+    if (r.baseRepo) baseRepo = r.baseRepo;
+  } catch (err: unknown) {
+    const detail = isApiError(err)
+      ? `${err.status} ${err.message}`
+      : errorMessage(err);
+    log.error(`join: session-join failed: ${detail}`);
+    if (!baseRepo) {
+      vscode.window.showErrorMessage(
+        `ext-luz: join failed — ${detail}`
+      );
+      return;
+    }
+    vscode.window.showWarningMessage(
+      `ext-luz: backend unreachable, continuing with URL hint — ${detail}`
+    );
+  }
+
+  if (!baseRepo) {
+    vscode.window.showErrorMessage(
+      "ext-luz: backend did not return a base repo and the join link had no 'repo' fallback."
+    );
+    return;
+  }
+
+  // 3. Fork (or skip if self-owned) and clone.
+  const coords = parseRepoCoords(baseRepo);
+  if (!coords) {
+    vscode.window.showErrorMessage(
+      `ext-luz: could not parse base repo: ${baseRepo}`
+    );
+    return;
+  }
+
+  let cloneUrl: string;
+  try {
+    const fork = await ensureFork({
+      owner: coords.owner,
+      repo: coords.repo,
+      token: auth.accessToken,
+      login: auth.login,
+    });
+    cloneUrl = fork.cloneUrl;
+  } catch (err: unknown) {
+    const msg = errorMessage(err);
+    log.error(`join: ensureFork failed: ${msg}`);
+    vscode.window.showErrorMessage(`ext-luz: fork failed — ${msg}`);
+    return;
+  }
+
+  await joinSessionWithRepo(sessionId, cloneUrl);
+}
+
+interface RepoCoords {
+  owner: string;
+  repo: string;
+}
+
+function parseRepoCoords(input: string): RepoCoords | undefined {
+  const short = input.match(/^([\w.-]+)\/([\w.-]+?)(?:\.git)?$/);
+  if (short) return { owner: short[1]!, repo: short[2]! };
+
+  const ssh = input.match(/^git@github\.com:([\w.-]+)\/([\w.-]+?)(?:\.git)?$/);
+  if (ssh) return { owner: ssh[1]!, repo: ssh[2]! };
+
+  const https = input.match(
+    /^https?:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/
+  );
+  if (https) return { owner: https[1]!, repo: https[2]! };
+
+  return undefined;
+}
+
+async function joinSessionWithRepo(
+  sessionId: string,
+  cloneUrl: string
+): Promise<void> {
   // Ask where to put the clone. Default to ~/ext-luz-sessions/, but let
   // the user pick anywhere — including their existing dev folder.
   const defaultDir = vscode.Uri.file(sessionsDir());
@@ -559,7 +661,6 @@ async function joinSessionWithRepo(cloneUrl: string): Promise<void> {
   if (!pickedFolder) return;
   const parentDir = pickedFolder.fsPath;
 
-  const sessionId = session.generateId();
   const branchName = session.defaultBranchName(sessionId);
 
   let clonePath: string;
@@ -625,8 +726,24 @@ async function leaveSession(): Promise<void> {
   );
   if (choice !== "Leave") return;
   await session.clear();
+  if (heartbeat) {
+    heartbeat.dispose();
+    heartbeat = undefined;
+  }
   await refreshSessionContext();
   vscode.window.showInformationMessage("ext-luz: session cleared.");
+}
+
+/**
+ * Start the typing heartbeat for the active session if not already
+ * running. Adding it to `subscriptions` ensures cleanup on deactivate.
+ */
+function syncHeartbeat(context: vscode.ExtensionContext): void {
+  const s = session.current();
+  if (!s) return;
+  if (heartbeat) return;
+  heartbeat = startHeartbeat(s.sessionId);
+  context.subscriptions.push(heartbeat);
 }
 
 function testItemFromNode(node: TreeNode | undefined): vscode.TestItem | undefined {

@@ -1,12 +1,8 @@
 import * as vscode from "vscode";
-import { MOCK_REPO } from "./createClass";
-import {
-  generateMockClassroom,
-  MockClassroom,
-  MockStudent,
-  statusLabel,
-  SubmittedFile,
-} from "./mockData";
+import { apiCall } from "../api/client";
+import { errorMessage, isApiError } from "../errors";
+import * as log from "../log";
+import { EventRow, subscribeSession } from "../realtime/client";
 import {
   active as activeClass,
   makeJoinUrl,
@@ -14,36 +10,134 @@ import {
   relativeTime,
 } from "./profClass";
 
+/**
+ * Statuses surfaced in the classroom tree. The set matches what the
+ * backend emits via `events.kind` once normalized: edits collapse onto
+ * "typing", finished runs are "tests-done", explicit help requests are
+ * "attention-requested", pushed work is "submitted".
+ */
+export type StudentStatusKind =
+  | "joined"
+  | "cloning"
+  | "typing"
+  | "tests-running"
+  | "tests-done"
+  | "attention-requested"
+  | "submitted";
+
+export interface SubmittedFile {
+  path: string;
+  added: number;
+  removed: number;
+  marker: "M" | "A" | "D";
+}
+
+export interface StudentSnapshot {
+  nick: string;
+  displayName: string;
+  avatarUrl: string;
+  status: StudentStatusKind;
+  passed?: number;
+  total?: number;
+  lastEventAt: number;
+  // Submission metadata (only populated when status === "submitted")
+  branchName?: string;
+  commitCount?: number;
+  shortSha?: string;
+  fullSha?: string;
+  forkUrl?: string;
+  submittedFiles?: SubmittedFile[];
+}
+
 export type ClassroomNode =
   | { kind: "header"; label: string; description: string }
   | { kind: "filter"; query: string }
-  | { kind: "student"; student: MockStudent }
-  | { kind: "branch"; nick: string; branchName: string; commits: number; sha: string }
+  | { kind: "student"; student: StudentSnapshot }
+  | {
+      kind: "branch";
+      nick: string;
+      branchName: string;
+      commits: number;
+      sha: string;
+    }
   | { kind: "file"; nick: string; file: SubmittedFile }
   | { kind: "recent"; cls: ProfClass }
   | { kind: "waiting" };
 
 type Node = ClassroomNode;
 
-function isMockClass(cls: ProfClass): boolean {
-  return cls.classId === "mock" || cls.baseRepo === MOCK_REPO;
+interface SessionGetResponse {
+  session?: { id: string; title?: string; base_repo?: string };
+  students?: StudentSnapshot[];
 }
 
+const TYPING_STICKY_MS = 30_000;
+
 export class ProfessorTreeProvider
-  implements vscode.TreeDataProvider<Node>
+  implements vscode.TreeDataProvider<Node>, vscode.Disposable
 {
-  // The mock classroom is only consulted when the active class is the
-  // demo `admin/test` shortcut. Generated lazily on first read.
-  private classroom: MockClassroom = generateMockClassroom();
+  private students = new Map<string, StudentSnapshot>();
   private filterQuery: string = "";
+  private subscription: { dispose: () => void } | undefined;
+  private activeSessionId: string | undefined;
+
   private readonly _onDidChange = new vscode.EventEmitter<
     Node | undefined | void
   >();
   readonly onDidChangeTreeData: vscode.Event<Node | undefined | void> =
     this._onDidChange.event;
 
+  /**
+   * Wire the panel to a class. Cancels any prior subscription, fetches
+   * the snapshot, then subscribes to the realtime stream of events.
+   */
+  async setActiveClass(cls: ProfClass | undefined): Promise<void> {
+    this.disposeSubscription();
+    this.students.clear();
+    this.activeSessionId = cls?.classId;
+    this._onDidChange.fire();
+
+    if (!cls) return;
+
+    const sessionId = cls.classId;
+    try {
+      const snapshot = await apiCall<SessionGetResponse>(
+        "session-get",
+        { sessionId },
+        { method: "POST" }
+      );
+      for (const s of snapshot.students ?? []) {
+        this.students.set(s.nick, normalizeSnapshot(s));
+      }
+      log.info(
+        `panel: snapshot loaded for ${sessionId} (${this.students.size} students)`
+      );
+      this._onDidChange.fire();
+    } catch (err: unknown) {
+      const detail = isApiError(err)
+        ? `${err.status} ${err.message}`
+        : errorMessage(err);
+      log.error(`panel: session-get failed: ${detail}`);
+      vscode.window.showWarningMessage(
+        `ext-luz: classroom snapshot failed — ${detail}`
+      );
+    }
+
+    this.subscription = subscribeSession(sessionId, (row) => {
+      this.applyEvent(row);
+    });
+  }
+
+  /**
+   * Manual trigger from the toolbar — re-fetch snapshot. Realtime
+   * usually keeps us current, but this is a safety net for misses.
+   */
   refresh(): void {
-    this.classroom = generateMockClassroom();
+    const cls = activeClass();
+    if (cls && cls.classId !== this.activeSessionId) {
+      void this.setActiveClass(cls);
+      return;
+    }
     this._onDidChange.fire();
   }
 
@@ -53,15 +147,83 @@ export class ProfessorTreeProvider
   }
 
   removeStudent(nick: string): void {
-    this.classroom = {
-      ...this.classroom,
-      students: this.classroom.students.filter((s) => s.nick !== nick),
-    };
+    this.students.delete(nick);
     this._onDidChange.fire();
   }
 
-  current(): MockClassroom {
-    return this.classroom;
+  dispose(): void {
+    this.disposeSubscription();
+    this._onDidChange.dispose();
+  }
+
+  private disposeSubscription(): void {
+    if (this.subscription) {
+      this.subscription.dispose();
+      this.subscription = undefined;
+    }
+  }
+
+  private applyEvent(row: EventRow): void {
+    const existing = this.students.get(row.nick);
+    const ts = Date.parse(row.created_at);
+    const lastEventAt = Number.isFinite(ts) ? ts : Date.now();
+
+    const base: StudentSnapshot = existing ?? {
+      nick: row.nick,
+      displayName: row.nick,
+      avatarUrl: `https://github.com/${row.nick}.png?size=44`,
+      status: "joined",
+      lastEventAt,
+    };
+
+    const next: StudentSnapshot = { ...base, lastEventAt };
+    const payload = (row.payload ?? {}) as Record<string, unknown>;
+
+    switch (row.kind) {
+      case "joined":
+        next.status = "joined";
+        break;
+      case "cloning":
+        next.status = "cloning";
+        break;
+      case "typing":
+        next.status = "typing";
+        break;
+      case "tests-running":
+        next.status = "tests-running";
+        break;
+      case "tests-done": {
+        next.status = "tests-done";
+        const passed = numberOrUndefined(payload.passed);
+        const total = numberOrUndefined(payload.total);
+        if (passed !== undefined) next.passed = passed;
+        if (total !== undefined) next.total = total;
+        break;
+      }
+      case "attention-requested": {
+        const on = payload.on === true;
+        next.status = on ? "attention-requested" : "tests-done";
+        break;
+      }
+      case "submitted": {
+        next.status = "submitted";
+        const sha = stringOrUndefined(payload.sha);
+        const branch = stringOrUndefined(payload.branch_name);
+        const fork = stringOrUndefined(payload.fork_url);
+        if (sha) {
+          next.fullSha = sha;
+          next.shortSha = sha.slice(0, 7);
+        }
+        if (branch) next.branchName = branch;
+        if (fork) next.forkUrl = fork;
+        break;
+      }
+      default:
+        log.debug(`panel: unknown event kind=${row.kind}`);
+    }
+
+    this.students.set(row.nick, next);
+    this._onDidChange.fire();
   }
 
   getTreeItem(node: Node): vscode.TreeItem {
@@ -96,15 +258,11 @@ export class ProfessorTreeProvider
   private rootNodes(): Node[] {
     const cls = activeClass();
     if (!cls) {
-      // No active class — the classroomTree view is hidden via the
-      // `when` clause, so the user sees the testTree welcome instead.
       return [];
     }
 
-    // Real classes start empty — the 10 mock students only appear for
-    // the `admin/test` demo shortcut. Real student data flows in from
-    // the backend in v0.9+ once the Supabase wiring lands.
-    if (!isMockClass(cls)) {
+    const total = this.students.size;
+    if (total === 0) {
       const header: Node = {
         kind: "header",
         label: cls.title,
@@ -113,21 +271,18 @@ export class ProfessorTreeProvider
       return [header, { kind: "waiting" }];
     }
 
-    const active = this.classroom.students.filter(
-      (s) => s.status !== "joined"
-    ).length;
-    const total = this.classroom.students.length;
+    const nowSticky = Date.now() - TYPING_STICKY_MS;
+    const sorted = Array.from(this.students.values())
+      .map((s) => decayTyping(s, nowSticky))
+      .filter((s) => this.matchesFilter(s));
+    const active = sorted.filter((s) => s.status !== "joined").length;
     const header: Node = {
       kind: "header",
       label: cls.title,
       description: `#${cls.classId} · ${active}/${total} active · live`,
     };
 
-    const sorted = this.classroom.students
-      .slice()
-      .filter((s) => this.matchesFilter(s))
-      .sort(byUrgency);
-
+    sorted.sort(byUrgency);
     const studentNodes: Node[] = sorted.map((student) => ({
       kind: "student",
       student,
@@ -166,7 +321,7 @@ export class ProfessorTreeProvider
     return item;
   }
 
-  private studentChildren(student: MockStudent): Node[] {
+  private studentChildren(student: StudentSnapshot): Node[] {
     if (student.status !== "submitted") return [];
     const out: Node[] = [];
     if (student.branchName && student.shortSha && student.commitCount) {
@@ -184,7 +339,7 @@ export class ProfessorTreeProvider
     return out;
   }
 
-  private matchesFilter(s: MockStudent): boolean {
+  private matchesFilter(s: StudentSnapshot): boolean {
     if (!this.filterQuery) return true;
     const q = this.filterQuery;
     return (
@@ -228,14 +383,14 @@ export class ProfessorTreeProvider
     return item;
   }
 
-  private studentItem(student: MockStudent): vscode.TreeItem {
+  private studentItem(student: StudentSnapshot): vscode.TreeItem {
     // Only submitted students are collapsible — non-submitted rows
     // showed a spurious chevron in v0.8.3. The trade-off is the
     // alignment jump when one student submits; that needs the webview
     // migration to fix properly (TreeView API has no way to reserve a
     // chevron column without making the row expandable).
     const collapsibleState =
-      student.status === "submitted" && student.submittedFiles?.length
+      student.status === "submitted"
         ? vscode.TreeItemCollapsibleState.Collapsed
         : vscode.TreeItemCollapsibleState.None;
 
@@ -285,9 +440,51 @@ export class ProfessorTreeProvider
     };
     return item;
   }
+
+  /**
+   * Lookup helper — used by the diff command to resolve fork/branch
+   * metadata for a clicked file.
+   */
+  studentByNick(nick: string): StudentSnapshot | undefined {
+    return this.students.get(nick);
+  }
 }
 
-function describeStudent(s: MockStudent): string {
+function statusLabel(s: StudentStatusKind): string {
+  switch (s) {
+    case "joined":
+      return "joined";
+    case "cloning":
+      return "cloning…";
+    case "typing":
+      return "typing";
+    case "tests-running":
+      return "running tests…";
+    case "tests-done":
+      return "tests done";
+    case "attention-requested":
+      return "needs help";
+    case "submitted":
+      return "submitted";
+  }
+}
+
+function decayTyping(
+  s: StudentSnapshot,
+  threshold: number
+): StudentSnapshot {
+  // A `typing` status that's older than 30s is stale — the student
+  // probably stopped editing and we never got an opposite event.
+  // Drop back to an idle "tests-done"/"joined" depending on whether
+  // we have any score data.
+  if (s.status !== "typing") return s;
+  if (s.lastEventAt >= threshold) return s;
+  const fallback: StudentStatusKind =
+    s.passed !== undefined ? "tests-done" : "joined";
+  return { ...s, status: fallback };
+}
+
+function describeStudent(s: StudentSnapshot): string {
   // TreeView descriptions are single-line greyed text in a proportional
   // font — true tabular alignment is a webview job (tracked for v0.8+).
   // For now we pad to a soft target so adjacent rows mostly line up.
@@ -304,7 +501,7 @@ function padRight(text: string, target: number): string {
   return text + " ".repeat(target - text.length);
 }
 
-function buildStudentTooltip(s: MockStudent): vscode.MarkdownString {
+function buildStudentTooltip(s: StudentSnapshot): vscode.MarkdownString {
   const md = new vscode.MarkdownString();
   md.isTrusted = true;
   md.supportHtml = true;
@@ -322,8 +519,8 @@ function buildStudentTooltip(s: MockStudent): vscode.MarkdownString {
   return md;
 }
 
-function byUrgency(a: MockStudent, b: MockStudent): number {
-  const rank = (s: MockStudent): number => {
+function byUrgency(a: StudentSnapshot, b: StudentSnapshot): number {
+  const rank = (s: StudentSnapshot): number => {
     if (s.status === "attention-requested") return 0;
     if (s.status === "submitted") return 1;
     if (s.status === "tests-running") return 2;
@@ -346,4 +543,22 @@ function iconForMarker(marker: SubmittedFile["marker"]): string {
     default:
       return "diff-modified";
   }
+}
+
+function normalizeSnapshot(raw: StudentSnapshot): StudentSnapshot {
+  // Fill in display defaults the backend may not have populated yet.
+  return {
+    ...raw,
+    displayName: raw.displayName || raw.nick,
+    avatarUrl: raw.avatarUrl || `https://github.com/${raw.nick}.png?size=44`,
+    lastEventAt: raw.lastEventAt || Date.now(),
+  };
+}
+
+function numberOrUndefined(v: unknown): number | undefined {
+  return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
+
+function stringOrUndefined(v: unknown): string | undefined {
+  return typeof v === "string" && v.length > 0 ? v : undefined;
 }

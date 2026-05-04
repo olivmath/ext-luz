@@ -1,4 +1,7 @@
 import * as vscode from "vscode";
+import { apiCall } from "../api/client";
+import { errorMessage, isApiError } from "../errors";
+import * as log from "../log";
 import {
   ProfClass,
   generateClassId,
@@ -6,27 +9,30 @@ import {
   setActive,
 } from "./profClass";
 
+interface SessionCreateResponse {
+  id?: string;
+  classId?: string;
+  baseRepo?: string;
+  title?: string;
+  joinUrl?: string;
+}
+
 /**
- * Tela 2 — multi-step InputBox flow to create a class.
- * Tela 3 — surfaced via the success notification with the link.
- *
- * v0.6.0 — purely local. v0.7+ posts to Supabase `session-create` and
- * stores the canonical class id returned by the backend.
+ * Multi-step InputBox flow to create a class. POSTs to the
+ * `session-create` edge function which is the source of truth for the
+ * class id; we fall back to a locally generated id if the backend
+ * doesn't return one (offline scenarios — class still works locally).
  */
-
-export const MOCK_REPO = "admin/test";
-
 export async function createClassFlow(): Promise<ProfClass | undefined> {
   // Step 1/2 — Base repository
   const baseRepo = await vscode.window.showInputBox({
     title: "Create class — Base repository",
-    prompt: "owner/repo or full git URL — type 'admin/test' for a mock demo class",
+    prompt: "owner/repo or full git URL",
     placeHolder: "huntly/cpf-validator",
     ignoreFocusOut: true,
     validateInput: (value) => {
       const trimmed = value.trim();
       if (!trimmed) return "Repository is required";
-      if (trimmed === MOCK_REPO) return null; // mock shortcut bypasses URL validation
       const isShort = /^[\w.-]+\/[\w.-]+$/.test(trimmed);
       const isUrl = /^(https?:\/\/|git@|ssh:\/\/|git:\/\/)/.test(trimmed);
       if (!isShort && !isUrl)
@@ -35,23 +41,6 @@ export async function createClassFlow(): Promise<ProfClass | undefined> {
     },
   });
   if (!baseRepo) return undefined;
-
-  // Mock shortcut — demo path that skips title input and confirmation,
-  // drops the user straight into the populated classroom panel.
-  if (baseRepo.trim() === MOCK_REPO) {
-    const cls: ProfClass = {
-      classId: "mock",
-      title: "Demo class",
-      baseRepo: MOCK_REPO,
-      joinUrl: makeJoinUrl("mock", MOCK_REPO),
-      createdAt: Date.now(),
-    };
-    await setActive(cls);
-    vscode.window.showInformationMessage(
-      "ext-luz: mock class active — populated with demo students."
-    );
-    return cls;
-  }
 
   // Step 2/2 — Class title
   const title = await vscode.window.showInputBox({
@@ -73,12 +62,34 @@ export async function createClassFlow(): Promise<ProfClass | undefined> {
   );
   if (confirm !== "Create") return undefined;
 
-  const classId = generateClassId();
-  const joinUrl = makeJoinUrl(classId, baseRepo.trim());
+  const trimmedRepo = baseRepo.trim();
+  const trimmedTitle = title.trim();
+  let classId = generateClassId();
+
+  try {
+    const r = await apiCall<SessionCreateResponse>("session-create", {
+      baseRepo: trimmedRepo,
+      title: trimmedTitle,
+    });
+    const remoteId = r.id ?? r.classId;
+    if (remoteId) classId = remoteId;
+    log.info(`createClass: backend returned id=${classId}`);
+  } catch (err: unknown) {
+    const detail = isApiError(err)
+      ? `${err.status} ${err.message}`
+      : errorMessage(err);
+    log.error(`createClass: session-create failed: ${detail}`);
+    vscode.window.showErrorMessage(
+      `ext-luz: backend rejected the class — ${detail}`
+    );
+    return undefined;
+  }
+
+  const joinUrl = makeJoinUrl(classId, trimmedRepo);
   const cls: ProfClass = {
     classId,
-    title: title.trim(),
-    baseRepo: baseRepo.trim(),
+    title: trimmedTitle,
+    baseRepo: trimmedRepo,
     joinUrl,
     createdAt: Date.now(),
   };

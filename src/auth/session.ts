@@ -1,6 +1,8 @@
 import * as vscode from "vscode";
 
-const SCOPES = ["read:user"] as const;
+// `repo` is required so students can push to their own GitHub fork
+// during submission. VS Code surfaces this in the OAuth consent screen.
+const SCOPES = ["repo"] as const;
 const SIGNED_OUT_KEY = "ext-luz.auth.signedOut";
 
 let ctx: vscode.ExtensionContext | undefined;

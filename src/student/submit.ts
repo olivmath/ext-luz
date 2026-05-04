@@ -1,5 +1,7 @@
 import { spawn } from "child_process";
 import * as vscode from "vscode";
+import { apiCall } from "../api/client";
+import { errorMessage, isApiError } from "../errors";
 import * as log from "../log";
 import { current as currentSession } from "../session";
 
@@ -70,29 +72,77 @@ export async function submit(): Promise<void> {
       const commit = await git(["commit", "-m", msg], cwd);
 
       if (commit.code !== 0) {
-        // Most common reason: nothing to commit
+        // Most common reason: nothing to commit. We *still* push so a
+        // re-submit pushes any prior local commits to the fork.
         if (
           commit.stdout.includes("nothing to commit") ||
           commit.stderr.includes("nothing to commit")
         ) {
-          vscode.window.showInformationMessage(
-            `ext-luz: nothing to submit — no local changes since the last commit on \`${branch}\`.`
+          log.info(
+            `submit: nothing to commit on ${branch}; pushing existing HEAD`
+          );
+        } else {
+          log.error(commit.stderr);
+          vscode.window.showErrorMessage(
+            `ext-luz: commit failed: ${commit.stderr}`
           );
           return;
         }
-        log.error(commit.stderr);
+      }
+
+      progress.report({ message: `pushing origin ${branch}` });
+      const push = await git(
+        ["push", "--set-upstream", "origin", branch],
+        cwd
+      );
+      if (push.code !== 0) {
+        log.error(`submit: git push failed: ${push.stderr}`);
         vscode.window.showErrorMessage(
-          `ext-luz: commit failed: ${commit.stderr}`
+          `ext-luz: push failed — ${push.stderr.trim() || "see Output channel"}`
+        );
+        return;
+      }
+      log.info(`submit: pushed origin/${branch}`);
+
+      const sha = await readHeadSha(cwd);
+      const forkUrl = await readOriginUrl(cwd);
+
+      progress.report({ message: "notifying classroom" });
+      try {
+        await apiCall("event-submit", {
+          sessionId: session.sessionId,
+          sha,
+          branch_name: branch,
+          fork_url: forkUrl,
+        });
+      } catch (err: unknown) {
+        const detail = isApiError(err)
+          ? `${err.status} ${err.message}`
+          : errorMessage(err);
+        log.error(`submit: event-submit failed: ${detail}`);
+        vscode.window.showWarningMessage(
+          `ext-luz: pushed to fork, but the classroom couldn't be notified — ${detail}`
         );
         return;
       }
 
-      // v0.4.0 mock: do not push. Real push goes through the backend
-      // (GitHub App / fork plumbing) in v0.7+.
       vscode.window.showInformationMessage(
-        `ext-luz: submission committed locally on \`${branch}\`. ` +
-          `Real backend push lands in v0.7+.`
+        `ext-luz: submitted ${sha?.slice(0, 7) ?? "HEAD"} on \`${branch}\`.`
       );
     }
   );
+}
+
+async function readHeadSha(cwd: string): Promise<string | undefined> {
+  const r = await git(["rev-parse", "HEAD"], cwd);
+  if (r.code !== 0) return undefined;
+  const sha = r.stdout.trim();
+  return sha.length > 0 ? sha : undefined;
+}
+
+async function readOriginUrl(cwd: string): Promise<string | undefined> {
+  const r = await git(["remote", "get-url", "origin"], cwd);
+  if (r.code !== 0) return undefined;
+  const url = r.stdout.trim();
+  return url.length > 0 ? url : undefined;
 }
