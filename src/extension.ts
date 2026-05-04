@@ -2,10 +2,12 @@ import * as vscode from "vscode";
 import { discoverWorkspace } from "./forge/discovery";
 import { runItem } from "./forge/runner";
 import * as log from "./log";
+import { TestStatusTracker } from "./testStatus";
 import { FoundryTreeProvider, TreeNode } from "./treeView";
 
 let controller: vscode.TestController | undefined;
 let treeProvider: FoundryTreeProvider | undefined;
+let statusTracker: TestStatusTracker | undefined;
 
 export async function activate(
   context: vscode.ExtensionContext
@@ -15,7 +17,10 @@ export async function activate(
   controller = vscode.tests.createTestController("ext-luz", "Foundry");
   context.subscriptions.push(controller);
 
-  treeProvider = new FoundryTreeProvider(controller);
+  statusTracker = new TestStatusTracker();
+  context.subscriptions.push({ dispose: () => statusTracker?.dispose() });
+
+  treeProvider = new FoundryTreeProvider(controller, statusTracker);
   const treeView = vscode.window.createTreeView("ext-luz.testTree", {
     treeDataProvider: treeProvider,
   });
@@ -38,6 +43,7 @@ export async function activate(
   context.subscriptions.push(
     vscode.commands.registerCommand("ext-luz.refresh", async () => {
       log.info("Manual refresh triggered");
+      statusTracker?.reset();
       await discoverAll();
     }),
     vscode.commands.registerCommand(
@@ -59,7 +65,32 @@ export async function activate(
           tokenSource.dispose();
         }
       }
-    )
+    ),
+    vscode.commands.registerCommand("ext-luz.askAI", async (prompt: string) => {
+      // Try the built-in Chat command first (Copilot Chat / VS Code AI).
+      // If unavailable, copy the prompt to the clipboard and notify.
+      try {
+        await vscode.commands.executeCommand("workbench.action.chat.open", {
+          query: prompt,
+        });
+      } catch {
+        try {
+          // Older VS Code / alternative chat extensions
+          await vscode.commands.executeCommand(
+            "workbench.panel.chat.view.copilot.focus"
+          );
+          await vscode.env.clipboard.writeText(prompt);
+          vscode.window.showInformationMessage(
+            "ext-luz: chat opened — prompt copied to clipboard, paste it in."
+          );
+        } catch {
+          await vscode.env.clipboard.writeText(prompt);
+          vscode.window.showInformationMessage(
+            "ext-luz: no chat extension available. Failure prompt copied to clipboard."
+          );
+        }
+      }
+    })
   );
 
   // File watcher: re-discover when test files change
@@ -108,19 +139,26 @@ async function handleRunRequest(
   request: vscode.TestRunRequest,
   token: vscode.CancellationToken
 ): Promise<void> {
-  if (!controller) return;
+  if (!controller || !statusTracker) return;
   const run = controller.createTestRun(request);
 
   const targets = collectTargets(controller, request);
+
+  // Reset only the items we're about to run, not the whole tracker —
+  // unrelated tests should keep their last-known status icon.
+  for (const item of targets) {
+    statusTracker.resetForItem(item);
+  }
 
   try {
     for (const item of targets) {
       if (token.isCancellationRequested) {
         run.skipped(item);
+        statusTracker.setRecursive(item, "skipped");
         continue;
       }
       try {
-        await runItem(controller, item, run, token);
+        await runItem(controller, item, run, token, statusTracker);
       } catch (err: any) {
         log.error(`runItem threw for ${item.id}: ${err.message || err}`);
         run.errored(
@@ -129,6 +167,7 @@ async function handleRunRequest(
             `Internal error: ${err.message || String(err)}`
           )
         );
+        statusTracker.setRecursive(item, "errored");
       }
     }
   } finally {

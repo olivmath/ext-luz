@@ -5,6 +5,18 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] — 2026-05-03
+
+### Added
+- **Live status icons in the ext-luz tree.** Tests show a spinner while running, ✓ green when passing, ✗ red when failing, and the matching icon when skipped or errored. Parent nodes (folder, file, contract) aggregate the status of their children, so a single failed test colors its whole branch.
+- **AI-assisted failure explanation.** Failure messages now include an inline "Ask the VS Code AI to explain this failure" link. Clicking it opens VS Code's chat (Copilot Chat, etc.) pre-filled with a prompt that contains the test name, contract, reason, counterexample (for fuzz tests), and decoded logs. If no chat extension is installed, the prompt is copied to the clipboard instead.
+- New command `ext-luz.askAI` (used by the failure link, but also callable from the command palette with a custom prompt).
+- New module `src/testStatus.ts` — `TestStatusTracker` with per-id state and tree-aware aggregation, exposed via `onDidChange` so the tree refreshes itself.
+
+### Changed
+- Failure messages are now `MarkdownString`-backed (with `isTrusted: true`) instead of plain strings, allowing rendered code blocks for `reason` / counterexample / logs and the AI command link.
+- `discoverWorkspace` and `populateController` are now async (file parsing for line ranges).
+
 ## [0.2.3] — 2026-05-03
 
 ### Fixed

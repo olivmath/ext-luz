@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { decodeId } from "./tree";
+import { TestStatus, TestStatusTracker } from "./testStatus";
 
 export interface TreeNode {
   id: string;
@@ -18,7 +19,16 @@ export class FoundryTreeProvider
   readonly onDidChangeTreeData: vscode.Event<TreeNode | undefined | void> =
     this._onDidChangeTreeData.event;
 
-  constructor(private readonly controller: vscode.TestController) {}
+  constructor(
+    private readonly controller: vscode.TestController,
+    private readonly tracker: TestStatusTracker
+  ) {
+    // Refresh the whole tree whenever any test status changes.
+    // Targeted refreshes via fire(node) would be slightly faster but
+    // require us to find the TreeNode for a given id; whole-tree
+    // refresh is fine for the typical foundry workspace size.
+    this.tracker.onDidChange(() => this._onDidChangeTreeData.fire());
+  }
 
   refresh(): void {
     this._onDidChangeTreeData.fire();
@@ -35,14 +45,16 @@ export class FoundryTreeProvider
     const treeItem = new vscode.TreeItem(node.label, collapsibleState);
     treeItem.id = node.id;
     treeItem.contextValue = node.kind;
-    // Intentionally NOT setting resourceUri — it pulls file decorations
-    // (Problems panel counts, git status badges) onto every node.
 
     if (node.kind === "path" && node.testItem.description) {
       treeItem.description = String(node.testItem.description);
     }
 
-    treeItem.iconPath = iconForKind(node.kind);
+    const status =
+      node.kind === "test"
+        ? this.tracker.get(node.id)
+        : this.tracker.aggregate(node.testItem);
+    treeItem.iconPath = iconForNode(node.kind, status);
 
     if (node.kind === "test" && node.testItem.uri) {
       const range = node.testItem.range;
@@ -106,15 +118,62 @@ function collectionToNodes(
   return nodes;
 }
 
-function iconForKind(kind: TreeNode["kind"]): vscode.ThemeIcon {
+function iconForNode(
+  kind: TreeNode["kind"],
+  status: TestStatus
+): vscode.ThemeIcon {
+  // Status takes precedence whenever it isn't "idle".
+  if (status !== "idle") {
+    return iconForStatus(status, defaultIconId(kind));
+  }
+  return new vscode.ThemeIcon(defaultIconId(kind));
+}
+
+function defaultIconId(kind: TreeNode["kind"]): string {
   switch (kind) {
     case "folder":
-      return new vscode.ThemeIcon("folder");
+      return "folder";
     case "path":
-      return new vscode.ThemeIcon("file-code");
+      return "file-code";
     case "contract":
-      return new vscode.ThemeIcon("symbol-class");
+      return "symbol-class";
     case "test":
-      return new vscode.ThemeIcon("beaker");
+      return "beaker";
+  }
+}
+
+function iconForStatus(
+  status: TestStatus,
+  fallback: string
+): vscode.ThemeIcon {
+  switch (status) {
+    case "running":
+      return new vscode.ThemeIcon(
+        "loading~spin",
+        new vscode.ThemeColor("testing.runAction")
+      );
+    case "passed":
+      return new vscode.ThemeIcon(
+        "pass-filled",
+        new vscode.ThemeColor("testing.iconPassed")
+      );
+    case "failed":
+      return new vscode.ThemeIcon(
+        "error",
+        new vscode.ThemeColor("testing.iconFailed")
+      );
+    case "errored":
+      return new vscode.ThemeIcon(
+        "warning",
+        new vscode.ThemeColor("testing.iconErrored")
+      );
+    case "skipped":
+      return new vscode.ThemeIcon(
+        "circle-slash",
+        new vscode.ThemeColor("testing.iconSkipped")
+      );
+    case "idle":
+    default:
+      return new vscode.ThemeIcon(fallback);
   }
 }

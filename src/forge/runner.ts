@@ -1,6 +1,7 @@
 import { ChildProcess, spawn } from "child_process";
 import * as vscode from "vscode";
 import * as log from "../log";
+import { TestStatusTracker } from "../testStatus";
 import { decodeId, filtersFromId } from "../tree";
 import {
   configuredForgeArgs,
@@ -70,41 +71,94 @@ function workspaceFolderForItem(
   return (vscode.workspace.workspaceFolders || [])[0];
 }
 
-function markStarted(run: vscode.TestRun, item: vscode.TestItem): void {
+function markStarted(
+  run: vscode.TestRun,
+  item: vscode.TestItem,
+  tracker: TestStatusTracker
+): void {
   run.started(item);
-  item.children.forEach((child) => markStarted(run, child));
+  tracker.setRecursive(item, "running");
+  item.children.forEach((child) => markStarted(run, child, tracker));
 }
 
-function buildTestMessage(result: TestResultJson): vscode.TestMessage {
-  const parts: string[] = [];
-  parts.push(result.reason || "Test failed");
-
+function buildAiPrompt(
+  result: TestResultJson,
+  contractKey: string,
+  fnName: string
+): string {
+  const parts = [
+    `My Solidity Foundry test \`${fnName}\` in \`${contractKey}\` failed.`,
+    ``,
+    `**Reason:**`,
+    result.reason || "(no reason returned by forge)",
+  ];
   if (result.counterexample) {
-    parts.push("");
-    parts.push("Counterexample:");
+    parts.push(``, `**Counterexample:**`);
     if (result.counterexample.args) {
-      parts.push(`  args: ${JSON.stringify(result.counterexample.args)}`);
+      parts.push(`- args: \`${JSON.stringify(result.counterexample.args)}\``);
     }
     if (result.counterexample.calldata) {
-      parts.push(`  calldata: ${result.counterexample.calldata}`);
+      parts.push(`- calldata: \`${result.counterexample.calldata}\``);
+    }
+  }
+  if (result.decoded_logs && result.decoded_logs.length > 0) {
+    parts.push(``, `**Logs:**`, "```", ...result.decoded_logs, "```");
+  }
+  parts.push(
+    ``,
+    `Please explain why the assertion failed and suggest a minimal fix to either the test or the production code. Reference the standard \`forge-std\` cheatcodes if relevant.`
+  );
+  return parts.join("\n");
+}
+
+function buildTestMessage(
+  result: TestResultJson,
+  contractKey: string,
+  fnName: string
+): vscode.TestMessage {
+  const md = new vscode.MarkdownString();
+  md.isTrusted = true;
+  md.supportThemeIcons = true;
+
+  md.appendMarkdown(`### $(error) ${fnName}\n\n`);
+  md.appendMarkdown(`**Contract:** \`${contractKey}\`\n\n`);
+
+  md.appendMarkdown(`**Reason**\n\n`);
+  md.appendCodeblock(result.reason || "Test failed", "text");
+
+  if (result.counterexample) {
+    md.appendMarkdown(`\n**Counterexample**\n\n`);
+    if (result.counterexample.args) {
+      md.appendMarkdown(
+        `- args: \`${JSON.stringify(result.counterexample.args)}\`\n`
+      );
+    }
+    if (result.counterexample.calldata) {
+      md.appendMarkdown(`- calldata: \`${result.counterexample.calldata}\`\n`);
     }
   }
 
   if (result.decoded_logs && result.decoded_logs.length > 0) {
-    parts.push("");
-    parts.push("Logs:");
-    for (const line of result.decoded_logs) {
-      parts.push(`  ${line}`);
-    }
+    md.appendMarkdown(`\n**Logs**\n\n`);
+    md.appendCodeblock(result.decoded_logs.join("\n"), "text");
   }
 
-  return new vscode.TestMessage(parts.join("\n"));
+  // AI link — uses our `ext-luz.askAI` command which falls back to
+  // copying the prompt to the clipboard if no chat extension is wired up.
+  const prompt = buildAiPrompt(result, contractKey, fnName);
+  const cmdArgs = encodeURIComponent(JSON.stringify([prompt]));
+  md.appendMarkdown(
+    `\n\n---\n\n[$(sparkle) Ask the VS Code AI to explain this failure](command:ext-luz.askAI?${cmdArgs})`
+  );
+
+  return new vscode.TestMessage(md);
 }
 
 function emitResults(
   controller: vscode.TestController,
   run: vscode.TestRun,
-  parsed: ForgeRunJson
+  parsed: ForgeRunJson,
+  tracker: TestStatusTracker
 ): void {
   for (const contractKey of Object.keys(parsed)) {
     // contractKey looks like "test/Foo.t.sol:FooTest"
@@ -140,13 +194,16 @@ function emitResults(
 
       if (passed) {
         run.passed(item, ms);
+        tracker.set(item.id, "passed");
       } else if (
         result.status &&
         result.status.toLowerCase() === "skipped"
       ) {
         run.skipped(item);
+        tracker.set(item.id, "skipped");
       } else {
-        run.failed(item, buildTestMessage(result), ms);
+        run.failed(item, buildTestMessage(result, contractKey, fn), ms);
+        tracker.set(item.id, "failed");
       }
     }
   }
@@ -156,7 +213,8 @@ export async function runItem(
   controller: vscode.TestController,
   item: vscode.TestItem,
   run: vscode.TestRun,
-  token: vscode.CancellationToken
+  token: vscode.CancellationToken,
+  tracker: TestStatusTracker
 ): Promise<void> {
   const folder = workspaceFolderForItem(item);
   if (!folder) {
@@ -164,6 +222,7 @@ export async function runItem(
       item,
       new vscode.TestMessage(`No workspace folder for ${item.id}`)
     );
+    tracker.setRecursive(item, "errored");
     return;
   }
 
@@ -173,17 +232,16 @@ export async function runItem(
   const extraArgs = configuredForgeArgs(folder.uri);
   const args = ["test", ...filters, "--json", ...extraArgs];
 
-  markStarted(run, item);
+  markStarted(run, item, tracker);
 
   let proc: ChildProcess;
   let binary = configuredForgeBinary(folder.uri);
   try {
     proc = spawn(binary, args, { cwd: folder.uri.fsPath });
   } catch (err: any) {
-    run.errored(
-      item,
-      new vscode.TestMessage(`Failed to spawn forge: ${err.message || err}`)
-    );
+    const msg = `Failed to spawn forge: ${err.message || err}`;
+    run.errored(item, new vscode.TestMessage(msg));
+    tracker.setRecursive(item, "errored");
     return;
   }
 
@@ -269,10 +327,9 @@ export async function runItem(
       result.code = retryResult.code;
       result.spawnError = undefined;
     } catch (err: any) {
-      run.errored(
-        item,
-        new vscode.TestMessage(`Failed to spawn forge: ${err.message || err}`)
-      );
+      const msg = `Failed to spawn forge: ${err.message || err}`;
+      run.errored(item, new vscode.TestMessage(msg));
+      tracker.setRecursive(item, "errored");
       return;
     }
   }
@@ -282,6 +339,7 @@ export async function runItem(
     log.error(msg);
     vscode.window.showErrorMessage(`ext-luz: ${msg}`);
     run.errored(item, new vscode.TestMessage(msg));
+    tracker.setRecursive(item, "errored");
     return;
   }
 
@@ -289,6 +347,7 @@ export async function runItem(
     run.appendOutput("\r\n[ext-luz] cancelled by user (SIGTERM)\r\n", undefined, item);
     run.skipped(item);
     item.children.forEach((c) => run.skipped(c));
+    tracker.setRecursive(item, "skipped");
     return;
   }
 
@@ -307,9 +366,10 @@ export async function runItem(
       item,
       new vscode.TestMessage(`${msg}\n\nstderr:\n${result.stderr}`)
     );
+    tracker.setRecursive(item, "errored");
     return;
   }
 
   log.info(`run done (exit ${result.code}); parsing results`);
-  emitResults(controller, run, parsed);
+  emitResults(controller, run, parsed, tracker);
 }
