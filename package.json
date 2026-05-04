@@ -44,6 +44,7 @@
     "build": "tsc",
     "watch": "tsc -w",
     "rebuild": "npm run clean && npm run build",
+    "smoke": "node scripts/smoke.mjs",
     "package": "vsce package",
     "publish": "vsce publish",
     "test": "vitest run",
