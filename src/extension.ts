@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { apiCall } from "./api/client";
 import { installAuthContext } from "./auth/context";
 import { signIn, signOut } from "./auth/session";
 import { installStatusBar } from "./auth/statusbar";
@@ -129,6 +130,21 @@ export async function activate(
       await syncAuthContext();
       await syncStatusBar();
       vscode.window.showInformationMessage("ext-luz: signed out");
+    }),
+    vscode.commands.registerCommand("ext-luz.dev.ping", async () => {
+      try {
+        const r = await apiCall<{ ok: boolean; login: string }>(
+          "session-create",
+          {}
+        );
+        vscode.window.showInformationMessage(
+          `ext-luz: api echo OK — login=${r.login}`
+        );
+      } catch (err: unknown) {
+        vscode.window.showErrorMessage(
+          `ext-luz api ping failed: ${errorMessage(err)}`
+        );
+      }
     }),
     vscode.commands.registerCommand("ext-luz.refresh", async () => {
       log.info("Manual refresh triggered");
