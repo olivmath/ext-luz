@@ -35,7 +35,8 @@ export class FoundryTreeProvider
     const treeItem = new vscode.TreeItem(node.label, collapsibleState);
     treeItem.id = node.id;
     treeItem.contextValue = node.kind;
-    treeItem.resourceUri = node.testItem.uri;
+    // Intentionally NOT setting resourceUri — it pulls file decorations
+    // (Problems panel counts, git status badges) onto every node.
 
     if (node.kind === "path" && node.testItem.description) {
       treeItem.description = String(node.testItem.description);
@@ -44,7 +45,16 @@ export class FoundryTreeProvider
     treeItem.iconPath = iconForKind(node.kind);
 
     if (node.kind === "test" && node.testItem.uri) {
-      // Clicking a test opens the source file
+      const range = node.testItem.range;
+      const args: unknown[] = range
+        ? [node.testItem.uri, { selection: range }]
+        : [node.testItem.uri];
+      treeItem.command = {
+        command: "vscode.open",
+        title: "Open",
+        arguments: args,
+      };
+    } else if (node.kind === "path" && node.testItem.uri) {
       treeItem.command = {
         command: "vscode.open",
         title: "Open",

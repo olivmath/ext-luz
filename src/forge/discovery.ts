@@ -17,6 +17,27 @@ interface ForgeListJson {
   };
 }
 
+const FN_REGEX =
+  /^\s*function\s+(test\w+|invariant\w+|setUp|fuzz\w+)\s*\(/;
+
+async function parseTestLines(
+  fileUri: vscode.Uri
+): Promise<Map<string, number>> {
+  const result = new Map<string, number>();
+  try {
+    const bytes = await vscode.workspace.fs.readFile(fileUri);
+    const text = new TextDecoder("utf-8").decode(bytes);
+    const lines = text.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const m = FN_REGEX.exec(lines[i]);
+      if (m) result.set(m[1], i);
+    }
+  } catch (err: any) {
+    log.warn(`Could not read ${fileUri.fsPath} for line ranges: ${err.message || err}`);
+  }
+  return result;
+}
+
 interface SpawnResult {
   stdout: string;
   stderr: string;
@@ -105,7 +126,7 @@ export async function discoverWorkspace(
     return;
   }
 
-  populateController(controller, folder, parsed);
+  await populateController(controller, folder, parsed);
 }
 
 function clearFolderItems(
@@ -116,11 +137,11 @@ function clearFolderItems(
   controller.items.delete(folderId);
 }
 
-function populateController(
+async function populateController(
   controller: vscode.TestController,
   folder: vscode.WorkspaceFolder,
   parsed: ForgeListJson
-): void {
+): Promise<void> {
   const folderId = `folder:${folder.uri.toString()}`;
   const folderItem = controller.createTestItem(
     folderId,
@@ -139,6 +160,8 @@ function populateController(
     );
     pathItem.description = filePath;
 
+    const lineMap = await parseTestLines(fileUri);
+
     const contracts = parsed[filePath];
     for (const contract of Object.keys(contracts).sort()) {
       const contractItem = controller.createTestItem(
@@ -154,6 +177,10 @@ function populateController(
           cleanFn,
           fileUri
         );
+        const line = lineMap.get(cleanFn);
+        if (line !== undefined) {
+          testItem.range = new vscode.Range(line, 0, line, 0);
+        }
         contractItem.children.add(testItem);
       }
 

@@ -5,6 +5,20 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.3] — 2026-05-03
+
+### Fixed
+- Removed the rogue "2" badge on every TreeView row. It was VS Code's file-decoration overlay (Problems panel counts) being inherited because the tree set `resourceUri` on every node.
+- Forge output is now piped to the **Test Results** panel via `TestRun.appendOutput` while the run is still in flight — previously stdout/stderr were captured to a string and discarded.
+- Failures from `forge` (binary missing, no parseable JSON) now surface as VS Code error notifications in addition to logging to the `ext-luz` Output channel — runs no longer fail silently.
+
+### Added
+- Clicking a test in the ext-luz panel now opens the source file at the **exact `function testXxx()` line**. The discovery step parses each `.t.sol` once and attaches a `Range` to every `TestItem`.
+- Cancellation now writes a `[ext-luz] cancelled by user (SIGTERM)` line to the Test Results output for visibility.
+
+### Changed
+- Discovery is now async (`populateController` returns a `Promise`) because it parses test files for line ranges. No user-visible difference besides slightly later first paint of the tree on huge workspaces.
+
 ## [0.2.0] — 2026-05-03
 
 ### Changed

@@ -197,6 +197,11 @@ export async function runItem(
     proc.kill("SIGTERM");
   });
 
+  // Header so the user sees what we're invoking
+  const header = `$ ${binary} ${args.join(" ")}\r\n`;
+  run.appendOutput(header, undefined, item);
+  log.info(`run: ${binary} ${args.join(" ")} (cwd=${folder.uri.fsPath})`);
+
   proc.stdout?.setEncoding("utf8");
   proc.stderr?.setEncoding("utf8");
 
@@ -206,8 +211,14 @@ export async function runItem(
     code: number | null;
     spawnError?: NodeJS.ErrnoException;
   } = await new Promise((resolve) => {
-    proc.stdout?.on("data", (chunk: string) => (stdout += chunk));
-    proc.stderr?.on("data", (chunk: string) => (stderr += chunk));
+    proc.stdout?.on("data", (chunk: string) => {
+      stdout += chunk;
+      run.appendOutput(chunk.replace(/\r?\n/g, "\r\n"), undefined, item);
+    });
+    proc.stderr?.on("data", (chunk: string) => {
+      stderr += chunk;
+      run.appendOutput(chunk.replace(/\r?\n/g, "\r\n"), undefined, item);
+    });
     proc.on("error", (err: NodeJS.ErrnoException) => {
       resolve({ stdout, stderr, code: null, spawnError: err });
     });
@@ -233,13 +244,20 @@ export async function runItem(
         killedByCancel = true;
         retryProc.kill("SIGTERM");
       });
+      run.appendOutput(`\r\n$ ${binary} ${args.join(" ")}\r\n`, undefined, item);
       const retryResult: {
         stdout: string;
         stderr: string;
         code: number | null;
       } = await new Promise((resolve, reject) => {
-        retryProc.stdout?.on("data", (chunk: string) => (retryStdout += chunk));
-        retryProc.stderr?.on("data", (chunk: string) => (retryStderr += chunk));
+        retryProc.stdout?.on("data", (chunk: string) => {
+          retryStdout += chunk;
+          run.appendOutput(chunk.replace(/\r?\n/g, "\r\n"), undefined, item);
+        });
+        retryProc.stderr?.on("data", (chunk: string) => {
+          retryStderr += chunk;
+          run.appendOutput(chunk.replace(/\r?\n/g, "\r\n"), undefined, item);
+        });
         retryProc.on("error", reject);
         retryProc.on("close", (code) =>
           resolve({ stdout: retryStdout, stderr: retryStderr, code })
@@ -260,16 +278,15 @@ export async function runItem(
   }
 
   if (result.spawnError) {
-    run.errored(
-      item,
-      new vscode.TestMessage(
-        `Failed to spawn forge: ${result.spawnError.message}`
-      )
-    );
+    const msg = `Failed to spawn forge: ${result.spawnError.message}`;
+    log.error(msg);
+    vscode.window.showErrorMessage(`ext-luz: ${msg}`);
+    run.errored(item, new vscode.TestMessage(msg));
     return;
   }
 
   if (killedByCancel) {
+    run.appendOutput("\r\n[ext-luz] cancelled by user (SIGTERM)\r\n", undefined, item);
     run.skipped(item);
     item.children.forEach((c) => run.skipped(c));
     return;
@@ -281,14 +298,18 @@ export async function runItem(
   try {
     parsed = parseForgeJson(result.stdout) as ForgeRunJson;
   } catch (err: any) {
+    const msg = `forge produced no parseable JSON (exit ${result.code}).`;
+    log.error(`${msg}\nstderr:\n${result.stderr}`);
+    vscode.window.showErrorMessage(
+      `ext-luz: ${msg} See "ext-luz" Output channel for details.`
+    );
     run.errored(
       item,
-      new vscode.TestMessage(
-        `forge produced no parseable JSON (exit ${result.code}).\n\nstderr:\n${result.stderr}`
-      )
+      new vscode.TestMessage(`${msg}\n\nstderr:\n${result.stderr}`)
     );
     return;
   }
 
+  log.info(`run done (exit ${result.code}); parsing results`);
   emitResults(controller, run, parsed);
 }
