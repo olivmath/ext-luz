@@ -5,6 +5,11 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.1] — 2026-05-04
+
+### Changed
+- Removed remaining textual mentions of the legacy third-party Test Explorer dependency from CHANGELOG and design notes. No code change.
+
 ## [0.14.0] — 2026-05-04
 
 ### Changed
