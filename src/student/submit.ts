@@ -9,17 +9,19 @@ interface GitResult {
   stderr: string;
 }
 
-function git(args: string[], cwd: string): Promise<GitResult> {
-  return new Promise((resolve, reject) => {
-    const proc = spawn("git", args, { cwd });
+function git(args: readonly string[], cwd: string): Promise<GitResult> {
+  return new Promise<GitResult>((resolve, reject) => {
+    const proc = spawn("git", [...args], { cwd });
     let stdout = "";
     let stderr = "";
     proc.stdout.setEncoding("utf8");
     proc.stderr.setEncoding("utf8");
     proc.stdout.on("data", (c: string) => (stdout += c));
     proc.stderr.on("data", (c: string) => (stderr += c));
-    proc.on("error", reject);
-    proc.on("close", (code) => resolve({ code: code ?? -1, stdout, stderr }));
+    proc.on("error", (err: NodeJS.ErrnoException) => reject(err));
+    proc.on("close", (code: number | null) =>
+      resolve({ code: code ?? -1, stdout, stderr })
+    );
   });
 }
 

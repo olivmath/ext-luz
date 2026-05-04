@@ -40,13 +40,19 @@ contract Counter {
 }
 `;
 
+type DiffSide = "original" | "student";
+
+function isDiffSide(value: string | undefined): value is DiffSide {
+  return value === "original" || value === "student";
+}
+
 export class MockDiffProvider implements vscode.TextDocumentContentProvider {
   provideTextDocumentContent(uri: vscode.Uri): string {
     // Path starts with `/` after parse; trim it
     const segments = uri.path.replace(/^\//, "").split("/");
     const side = segments[0];
     const nick = segments[1] || "anon";
-    if (side === "student") return STUDENT_TEMPLATE(nick);
+    if (isDiffSide(side) && side === "student") return STUDENT_TEMPLATE(nick);
     return ORIGINAL_TEMPLATE;
   }
 }

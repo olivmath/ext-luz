@@ -24,6 +24,13 @@ const RECENTS_MAX = 8;
 
 let ctx: vscode.ExtensionContext | undefined;
 
+function requireCtx(): vscode.ExtensionContext {
+  if (!ctx) {
+    throw new Error("profClass.init() must be called before any profClass API");
+  }
+  return ctx;
+}
+
 export function init(context: vscode.ExtensionContext): void {
   ctx = context;
 }
@@ -33,25 +40,29 @@ export function active(): ProfClass | undefined {
 }
 
 export async function setActive(cls: ProfClass | undefined): Promise<void> {
-  await ctx?.globalState.update(ACTIVE_KEY, cls);
+  await requireCtx().globalState.update(ACTIVE_KEY, cls);
   if (cls) {
     await pushRecent(cls);
   }
 }
 
 export function recents(): ProfClass[] {
-  return ctx?.globalState.get<ProfClass[]>(RECENT_KEY, []) ?? [];
+  const stored = ctx?.globalState.get<ProfClass[]>(RECENT_KEY, []) ?? [];
+  return Array.isArray(stored) ? stored : [];
 }
 
 async function pushRecent(cls: ProfClass): Promise<void> {
   const list = recents();
   const filtered = list.filter((c) => c.classId !== cls.classId);
   filtered.unshift(cls);
-  await ctx?.globalState.update(RECENT_KEY, filtered.slice(0, RECENTS_MAX));
+  await requireCtx().globalState.update(
+    RECENT_KEY,
+    filtered.slice(0, RECENTS_MAX)
+  );
 }
 
 export async function clearRecents(): Promise<void> {
-  await ctx?.globalState.update(RECENT_KEY, []);
+  await requireCtx().globalState.update(RECENT_KEY, []);
 }
 
 export function generateClassId(): string {

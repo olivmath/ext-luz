@@ -1,40 +1,28 @@
 import { ChildProcess, spawn } from "child_process";
 import * as vscode from "vscode";
+import { errorMessage, isErrnoException } from "../errors";
 import * as log from "../log";
 import { TestStatusTracker } from "../testStatus";
-import { decodeId, filtersFromId } from "../tree";
+import { decodeId, filtersFromId, isFolderId } from "../tree";
 import {
   configuredForgeArgs,
   configuredForgeBinary,
   fallbackForgePath,
 } from "./binary";
-import { parseForgeJson } from "./parser";
+import {
+  durationMs,
+  ForgeContractResults,
+  ForgeRunJson,
+  ForgeTestResult,
+  isForgeRunJson,
+} from "./json";
+import { parseForgeJsonAs } from "./parser";
 
-interface TestResultJson {
-  status: string; // "Success" | "Failure" | "Skipped" | ...
-  success?: boolean;
-  reason?: string | null;
-  counterexample?: {
-    args?: unknown[];
-    calldata?: string;
-  } | null;
-  decoded_logs?: string[] | null;
-  duration?: { secs: number; nanos: number } | number;
-}
-
-interface ContractResultsJson {
-  test_results: { [signature: string]: TestResultJson };
-  duration?: { secs: number; nanos: number } | number;
-}
-
-interface ForgeRunJson {
-  [contractKey: string]: ContractResultsJson;
-}
-
-function durationMs(d: TestResultJson["duration"]): number {
-  if (!d) return 0;
-  if (typeof d === "number") return d;
-  return d.secs * 1000 + d.nanos / 1_000_000;
+interface SpawnOutcome {
+  stdout: string;
+  stderr: string;
+  code: number | null;
+  spawnError?: NodeJS.ErrnoException;
 }
 
 function findTestItem(
@@ -57,18 +45,14 @@ function findTestItem(
 function workspaceFolderForItem(
   item: vscode.TestItem
 ): vscode.WorkspaceFolder | undefined {
-  if (item.uri) {
-    return vscode.workspace.getWorkspaceFolder(item.uri);
-  }
-  // Walk up to find a uri
+  if (item.uri) return vscode.workspace.getWorkspaceFolder(item.uri);
+
   let parent: vscode.TestItem | undefined = item.parent;
   while (parent) {
-    if (parent.uri) {
-      return vscode.workspace.getWorkspaceFolder(parent.uri);
-    }
+    if (parent.uri) return vscode.workspace.getWorkspaceFolder(parent.uri);
     parent = parent.parent;
   }
-  return (vscode.workspace.workspaceFolders || [])[0];
+  return (vscode.workspace.workspaceFolders ?? [])[0];
 }
 
 function markStarted(
@@ -82,15 +66,15 @@ function markStarted(
 }
 
 function buildAiPrompt(
-  result: TestResultJson,
+  result: ForgeTestResult,
   contractKey: string,
   fnName: string
 ): string {
-  const parts = [
+  const parts: string[] = [
     `My Solidity Foundry test \`${fnName}\` in \`${contractKey}\` failed.`,
     ``,
     `**Reason:**`,
-    result.reason || "(no reason returned by forge)",
+    result.reason ?? "(no reason returned by forge)",
   ];
   if (result.counterexample) {
     parts.push(``, `**Counterexample:**`);
@@ -112,7 +96,7 @@ function buildAiPrompt(
 }
 
 function buildTestMessage(
-  result: TestResultJson,
+  result: ForgeTestResult,
   contractKey: string,
   fnName: string
 ): vscode.TestMessage {
@@ -124,7 +108,7 @@ function buildTestMessage(
   md.appendMarkdown(`**Contract:** \`${contractKey}\`\n\n`);
 
   md.appendMarkdown(`**Reason**\n\n`);
-  md.appendCodeblock(result.reason || "Test failed", "text");
+  md.appendCodeblock(result.reason ?? "Test failed", "text");
 
   if (result.counterexample) {
     md.appendMarkdown(`\n**Counterexample**\n\n`);
@@ -143,8 +127,6 @@ function buildTestMessage(
     md.appendCodeblock(result.decoded_logs.join("\n"), "text");
   }
 
-  // AI link — uses our `ext-luz.askAI` command which falls back to
-  // copying the prompt to the clipboard if no chat extension is wired up.
   const prompt = buildAiPrompt(result, contractKey, fnName);
   const cmdArgs = encodeURIComponent(JSON.stringify([prompt]));
   md.appendMarkdown(
@@ -154,6 +136,56 @@ function buildTestMessage(
   return new vscode.TestMessage(md);
 }
 
+function emitContractResults(
+  controller: vscode.TestController,
+  run: vscode.TestRun,
+  contractKey: string,
+  contractResults: ForgeContractResults,
+  tracker: TestStatusTracker
+): void {
+  // contractKey looks like "test/Foo.t.sol:FooTest"
+  const colon = contractKey.lastIndexOf(":");
+  if (colon === -1) return;
+  const filePath = contractKey.slice(0, colon);
+  const contract = contractKey.slice(colon + 1);
+
+  for (const signature of Object.keys(contractResults.test_results)) {
+    const result = contractResults.test_results[signature];
+    if (!result) continue;
+    const fn = signature.replace(/\(.*$/, "");
+    const ms = durationMs(result.duration);
+
+    const item = findTestItem(controller.items, (candidate) => {
+      const decoded = decodeId(candidate.id);
+      return (
+        decoded.kind === "test" &&
+        decoded.filePath === filePath &&
+        decoded.contract === contract &&
+        decoded.fn === fn
+      );
+    });
+
+    if (!item) {
+      log.warn(`No TestItem found for ${contractKey}::${fn}`);
+      continue;
+    }
+
+    const status = (result.status ?? "").toLowerCase();
+    const passed = result.success === true || status === "success";
+
+    if (passed) {
+      run.passed(item, ms);
+      tracker.set(item.id, "passed");
+    } else if (status === "skipped") {
+      run.skipped(item);
+      tracker.set(item.id, "skipped");
+    } else {
+      run.failed(item, buildTestMessage(result, contractKey, fn), ms);
+      tracker.set(item.id, "failed");
+    }
+  }
+}
+
 function emitResults(
   controller: vscode.TestController,
   run: vscode.TestRun,
@@ -161,51 +193,94 @@ function emitResults(
   tracker: TestStatusTracker
 ): void {
   for (const contractKey of Object.keys(parsed)) {
-    // contractKey looks like "test/Foo.t.sol:FooTest"
-    const colon = contractKey.lastIndexOf(":");
-    if (colon === -1) continue;
-    const filePath = contractKey.slice(0, colon);
-    const contract = contractKey.slice(colon + 1);
-
     const contractResults = parsed[contractKey];
-    for (const signature of Object.keys(contractResults.test_results)) {
-      const result = contractResults.test_results[signature];
-      const fn = signature.replace(/\(.*$/, "");
-      const ms = durationMs(result.duration);
+    if (!contractResults) continue;
+    emitContractResults(controller, run, contractKey, contractResults, tracker);
+  }
+}
 
-      const item = findTestItem(controller.items, (candidate) => {
-        const decoded = decodeId(candidate.id);
-        return (
-          decoded.kind === "test" &&
-          decoded.filePath === filePath &&
-          decoded.contract === contract &&
-          decoded.fn === fn
-        );
+interface RunForgeArgs {
+  binary: string;
+  args: readonly string[];
+  cwd: string;
+  run: vscode.TestRun;
+  item: vscode.TestItem;
+  token: vscode.CancellationToken;
+  emitHeader: boolean;
+}
+
+interface RunForgeOutcome extends SpawnOutcome {
+  killedByCancel: boolean;
+}
+
+async function streamForge({
+  binary,
+  args,
+  cwd,
+  run,
+  item,
+  token,
+  emitHeader,
+}: RunForgeArgs): Promise<RunForgeOutcome> {
+  if (emitHeader) {
+    run.appendOutput(`\r\n$ ${binary} ${args.join(" ")}\r\n`, undefined, item);
+  } else {
+    run.appendOutput(`$ ${binary} ${args.join(" ")}\r\n`, undefined, item);
+  }
+  log.info(`run: ${binary} ${args.join(" ")} (cwd=${cwd})`);
+
+  let proc: ChildProcess;
+  try {
+    proc = spawn(binary, [...args], { cwd });
+  } catch (err: unknown) {
+    return {
+      stdout: "",
+      stderr: "",
+      code: null,
+      spawnError: isErrnoException(err)
+        ? err
+        : Object.assign(new Error(errorMessage(err)), { code: "EUNKNOWN" }),
+      killedByCancel: false,
+    };
+  }
+
+  proc.stdout?.setEncoding("utf8");
+  proc.stderr?.setEncoding("utf8");
+
+  let stdout = "";
+  let stderr = "";
+  let killedByCancel = false;
+
+  const cancelSub = token.onCancellationRequested(() => {
+    killedByCancel = true;
+    proc.kill("SIGTERM");
+  });
+
+  try {
+    return await new Promise<RunForgeOutcome>((resolve) => {
+      proc.stdout?.on("data", (chunk: string) => {
+        stdout += chunk;
+        run.appendOutput(chunk.replace(/\r?\n/g, "\r\n"), undefined, item);
       });
-
-      if (!item) {
-        log.warn(`No TestItem found for ${contractKey}::${fn}`);
-        continue;
-      }
-
-      const passed =
-        result.success === true ||
-        (result.status && result.status.toLowerCase() === "success");
-
-      if (passed) {
-        run.passed(item, ms);
-        tracker.set(item.id, "passed");
-      } else if (
-        result.status &&
-        result.status.toLowerCase() === "skipped"
-      ) {
-        run.skipped(item);
-        tracker.set(item.id, "skipped");
-      } else {
-        run.failed(item, buildTestMessage(result, contractKey, fn), ms);
-        tracker.set(item.id, "failed");
-      }
-    }
+      proc.stderr?.on("data", (chunk: string) => {
+        stderr += chunk;
+        run.appendOutput(chunk.replace(/\r?\n/g, "\r\n"), undefined, item);
+      });
+      proc.on("error", (err: NodeJS.ErrnoException) => {
+        resolve({
+          stdout,
+          stderr,
+          code: null,
+          spawnError: err,
+          killedByCancel,
+        });
+      });
+      proc.on("close", (code) => {
+        resolve({ stdout, stderr, code, killedByCancel });
+      });
+    });
+  } finally {
+    cancelSub.dispose();
   }
 }
 
@@ -226,116 +301,41 @@ export async function runItem(
     return;
   }
 
-  // For folder roots, run with no filter; otherwise derive filters from the id.
-  const isFolderRoot = item.id.startsWith("folder:");
-  const filters = isFolderRoot ? [] : filtersFromId(item.id);
+  const filters = isFolderId(item.id) ? [] : filtersFromId(item.id);
   const extraArgs = configuredForgeArgs(folder.uri);
-  const args = ["test", ...filters, "--json", ...extraArgs];
+  const args: readonly string[] = ["test", ...filters, "--json", ...extraArgs];
 
   markStarted(run, item, tracker);
 
-  let proc: ChildProcess;
   let binary = configuredForgeBinary(folder.uri);
-  try {
-    proc = spawn(binary, args, { cwd: folder.uri.fsPath });
-  } catch (err: any) {
-    const msg = `Failed to spawn forge: ${err.message || err}`;
-    run.errored(item, new vscode.TestMessage(msg));
-    tracker.setRecursive(item, "errored");
-    return;
-  }
-
-  let stdout = "";
-  let stderr = "";
-
-  let killedByCancel = false;
-
-  const cancelSub = token.onCancellationRequested(() => {
-    killedByCancel = true;
-    proc.kill("SIGTERM");
+  let outcome = await streamForge({
+    binary,
+    args,
+    cwd: folder.uri.fsPath,
+    run,
+    item,
+    token,
+    emitHeader: false,
   });
 
-  // Header so the user sees what we're invoking
-  const header = `$ ${binary} ${args.join(" ")}\r\n`;
-  run.appendOutput(header, undefined, item);
-  log.info(`run: ${binary} ${args.join(" ")} (cwd=${folder.uri.fsPath})`);
-
-  proc.stdout?.setEncoding("utf8");
-  proc.stderr?.setEncoding("utf8");
-
-  const result: {
-    stdout: string;
-    stderr: string;
-    code: number | null;
-    spawnError?: NodeJS.ErrnoException;
-  } = await new Promise((resolve) => {
-    proc.stdout?.on("data", (chunk: string) => {
-      stdout += chunk;
-      run.appendOutput(chunk.replace(/\r?\n/g, "\r\n"), undefined, item);
-    });
-    proc.stderr?.on("data", (chunk: string) => {
-      stderr += chunk;
-      run.appendOutput(chunk.replace(/\r?\n/g, "\r\n"), undefined, item);
-    });
-    proc.on("error", (err: NodeJS.ErrnoException) => {
-      resolve({ stdout, stderr, code: null, spawnError: err });
-    });
-    proc.on("close", (code) => {
-      resolve({ stdout, stderr, code });
-    });
-  });
-
-  cancelSub.dispose();
-
-  // Retry once with fallback path on ENOENT
-  if (result.spawnError && result.spawnError.code === "ENOENT") {
+  // Retry once with the fallback path on ENOENT.
+  if (outcome.spawnError?.code === "ENOENT") {
     const fallback = fallbackForgePath();
     log.warn(`forge "${binary}" not found, retrying with ${fallback}`);
     binary = fallback;
-    try {
-      const retryProc = spawn(binary, args, { cwd: folder.uri.fsPath });
-      let retryStdout = "";
-      let retryStderr = "";
-      retryProc.stdout?.setEncoding("utf8");
-      retryProc.stderr?.setEncoding("utf8");
-      const retryCancelSub = token.onCancellationRequested(() => {
-        killedByCancel = true;
-        retryProc.kill("SIGTERM");
-      });
-      run.appendOutput(`\r\n$ ${binary} ${args.join(" ")}\r\n`, undefined, item);
-      const retryResult: {
-        stdout: string;
-        stderr: string;
-        code: number | null;
-      } = await new Promise((resolve, reject) => {
-        retryProc.stdout?.on("data", (chunk: string) => {
-          retryStdout += chunk;
-          run.appendOutput(chunk.replace(/\r?\n/g, "\r\n"), undefined, item);
-        });
-        retryProc.stderr?.on("data", (chunk: string) => {
-          retryStderr += chunk;
-          run.appendOutput(chunk.replace(/\r?\n/g, "\r\n"), undefined, item);
-        });
-        retryProc.on("error", reject);
-        retryProc.on("close", (code) =>
-          resolve({ stdout: retryStdout, stderr: retryStderr, code })
-        );
-      });
-      retryCancelSub.dispose();
-      result.stdout = retryResult.stdout;
-      result.stderr = retryResult.stderr;
-      result.code = retryResult.code;
-      result.spawnError = undefined;
-    } catch (err: any) {
-      const msg = `Failed to spawn forge: ${err.message || err}`;
-      run.errored(item, new vscode.TestMessage(msg));
-      tracker.setRecursive(item, "errored");
-      return;
-    }
+    outcome = await streamForge({
+      binary,
+      args,
+      cwd: folder.uri.fsPath,
+      run,
+      item,
+      token,
+      emitHeader: true,
+    });
   }
 
-  if (result.spawnError) {
-    const msg = `Failed to spawn forge: ${result.spawnError.message}`;
+  if (outcome.spawnError) {
+    const msg = `Failed to spawn forge: ${outcome.spawnError.message}`;
     log.error(msg);
     vscode.window.showErrorMessage(`ext-luz: ${msg}`);
     run.errored(item, new vscode.TestMessage(msg));
@@ -343,8 +343,12 @@ export async function runItem(
     return;
   }
 
-  if (killedByCancel) {
-    run.appendOutput("\r\n[ext-luz] cancelled by user (SIGTERM)\r\n", undefined, item);
+  if (outcome.killedByCancel) {
+    run.appendOutput(
+      "\r\n[ext-luz] cancelled by user (SIGTERM)\r\n",
+      undefined,
+      item
+    );
     run.skipped(item);
     item.children.forEach((c) => run.skipped(c));
     tracker.setRecursive(item, "skipped");
@@ -355,21 +359,21 @@ export async function runItem(
   // missing JSON as a hard error.
   let parsed: ForgeRunJson;
   try {
-    parsed = parseForgeJson(result.stdout) as ForgeRunJson;
-  } catch (err: any) {
-    const msg = `forge produced no parseable JSON (exit ${result.code}).`;
-    log.error(`${msg}\nstderr:\n${result.stderr}`);
+    parsed = parseForgeJsonAs(outcome.stdout, isForgeRunJson, "forge run");
+  } catch (err: unknown) {
+    const msg = `forge produced no parseable JSON (exit ${outcome.code}): ${errorMessage(err)}.`;
+    log.error(`${msg}\nstderr:\n${outcome.stderr}`);
     vscode.window.showErrorMessage(
       `ext-luz: ${msg} See "ext-luz" Output channel for details.`
     );
     run.errored(
       item,
-      new vscode.TestMessage(`${msg}\n\nstderr:\n${result.stderr}`)
+      new vscode.TestMessage(`${msg}\n\nstderr:\n${outcome.stderr}`)
     );
     tracker.setRecursive(item, "errored");
     return;
   }
 
-  log.info(`run done (exit ${result.code}); parsing results`);
+  log.info(`run done (exit ${outcome.code}); parsing results`);
   emitResults(controller, run, parsed, tracker);
 }

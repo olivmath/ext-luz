@@ -70,7 +70,7 @@ const SUBMITTABLE_FILES = [
 function pickStatus(): StudentStatusKind {
   // Weighted distribution biased toward in-progress states for a more
   // realistic demo (more dots happening than empty seats).
-  const weighted: StudentStatusKind[] = [
+  const weighted: readonly StudentStatusKind[] = [
     "typing",
     "typing",
     "typing",
@@ -85,7 +85,7 @@ function pickStatus(): StudentStatusKind {
     "joined",
     "cloning",
   ];
-  return weighted[Math.floor(Math.random() * weighted.length)];
+  return weighted[Math.floor(Math.random() * weighted.length)] ?? "joined";
 }
 
 function pickFiles(): SubmittedFile[] {
@@ -111,36 +111,34 @@ function generateShortSha(): string {
 }
 
 export function generateMockClassroom(seed = Date.now()): MockClassroom {
-  const students: MockStudent[] = NICKS.map((nick, i) => {
+  const students: MockStudent[] = NICKS.map((nick) => {
     const status = pickStatus();
     const total = 5 + Math.floor(Math.random() * 6); // 5–10
     const hasResults = status === "tests-done" || status === "submitted";
     const passed = hasResults ? Math.floor(Math.random() * (total + 1)) : undefined;
-    const score = hasResults && passed !== undefined
-      ? Number(((passed / total) * 10).toFixed(1))
-      : undefined;
+    const score =
+      hasResults && passed !== undefined
+        ? Number(((passed / total) * 10).toFixed(1))
+        : undefined;
     const isSubmission = status === "submitted";
-    const submittedFiles = isSubmission ? pickFiles() : undefined;
-    const branchName = isSubmission
-      ? `${nick}/${(seed.toString(16) + nick).slice(-4)}`
-      : undefined;
-    const commitCount = isSubmission ? 1 + Math.floor(Math.random() * 8) : undefined;
-    const shortSha = isSubmission ? generateShortSha() : undefined;
 
-    return {
+    const base: MockStudent = {
       nick,
       displayName: nick,
       avatarUrl: `https://github.com/${nick}.png?size=44`,
       status,
-      passed,
-      total: hasResults ? total : undefined,
-      score,
       lastEventAt: seed - Math.floor(Math.random() * 120_000),
-      branchName,
-      commitCount,
-      shortSha,
-      submittedFiles,
     };
+    if (passed !== undefined) base.passed = passed;
+    if (hasResults) base.total = total;
+    if (score !== undefined) base.score = score;
+    if (isSubmission) {
+      base.branchName = `${nick}/${(seed.toString(16) + nick).slice(-4)}`;
+      base.commitCount = 1 + Math.floor(Math.random() * 8);
+      base.shortSha = generateShortSha();
+      base.submittedFiles = pickFiles();
+    }
+    return base;
   });
   return {
     sessionId: "demo-001",

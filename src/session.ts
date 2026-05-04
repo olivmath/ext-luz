@@ -12,6 +12,13 @@ const STATE_KEY = "ext-luz.session";
 
 let ctx: vscode.ExtensionContext | undefined;
 
+function requireCtx(): vscode.ExtensionContext {
+  if (!ctx) {
+    throw new Error("session.init() must be called before any session API");
+  }
+  return ctx;
+}
+
 export function init(context: vscode.ExtensionContext): void {
   ctx = context;
 }
@@ -21,11 +28,11 @@ export function current(): Session | undefined {
 }
 
 export async function set(session: Session): Promise<void> {
-  await ctx?.globalState.update(STATE_KEY, session);
+  await requireCtx().globalState.update(STATE_KEY, session);
 }
 
 export async function clear(): Promise<void> {
-  await ctx?.globalState.update(STATE_KEY, undefined);
+  await requireCtx().globalState.update(STATE_KEY, undefined);
 }
 
 /**

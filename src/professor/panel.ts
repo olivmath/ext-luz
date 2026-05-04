@@ -13,7 +13,7 @@ import {
   relativeTime,
 } from "./profClass";
 
-type Node =
+export type ClassroomNode =
   | { kind: "header"; label: string; description: string }
   | { kind: "filter"; query: string }
   | { kind: "student"; student: MockStudent }
@@ -21,6 +21,8 @@ type Node =
   | { kind: "file"; nick: string; file: SubmittedFile }
   | { kind: "recent"; cls: ProfClass }
   | { kind: "waiting" };
+
+type Node = ClassroomNode;
 
 function isMockClass(cls: ProfClass): boolean {
   return cls.classId === "mock" || cls.baseRepo === MOCK_REPO;

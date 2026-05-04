@@ -1,21 +1,18 @@
 import { spawn, SpawnOptionsWithoutStdio } from "child_process";
 import * as path from "path";
 import * as vscode from "vscode";
+import { errorMessage, isErrnoException } from "../errors";
 import * as log from "../log";
 import {
   encodeContractId,
+  encodeFolderId,
   encodePathId,
   encodeTestId,
   labelForPath,
 } from "../tree";
 import { configuredForgeBinary, fallbackForgePath } from "./binary";
-import { parseForgeJson } from "./parser";
-
-interface ForgeListJson {
-  [filePath: string]: {
-    [contract: string]: string[];
-  };
-}
+import { ForgeListJson, isForgeListJson } from "./json";
+import { parseForgeJsonAs } from "./parser";
 
 const FN_REGEX =
   /^\s*function\s+(test\w+|invariant\w+|setUp|fuzz\w+)\s*\(/;
@@ -36,19 +33,21 @@ async function parseTestSource(fileUri: vscode.Uri): Promise<ParsedSource> {
     const text = new TextDecoder("utf-8").decode(bytes);
     const lines = text.split(/\r?\n/);
     for (let i = 0; i < lines.length; i++) {
-      const cm = CONTRACT_REGEX.exec(lines[i]);
-      if (cm) {
+      const line = lines[i];
+      if (line === undefined) continue;
+      const cm = CONTRACT_REGEX.exec(line);
+      if (cm && cm[1]) {
         result.contracts.set(cm[1], i);
         continue;
       }
-      const fm = FN_REGEX.exec(lines[i]);
-      if (fm) {
+      const fm = FN_REGEX.exec(line);
+      if (fm && fm[1]) {
         result.tests.set(fm[1], i);
       }
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     log.warn(
-      `Could not read ${fileUri.fsPath} for line ranges: ${err.message || err}`
+      `Could not read ${fileUri.fsPath} for line ranges: ${errorMessage(err)}`
     );
   }
   return result;
@@ -90,8 +89,8 @@ async function runForgeWithFallback(
   const primary = configuredForgeBinary(scope);
   try {
     return await runForge(primary, args, { cwd });
-  } catch (err: any) {
-    if (err && err.code === "ENOENT") {
+  } catch (err: unknown) {
+    if (isErrnoException(err) && err.code === "ENOENT") {
       const fallback = fallbackForgePath();
       log.warn(
         `forge binary "${primary}" not found, retrying with ${fallback}`
@@ -119,8 +118,8 @@ export async function discoverWorkspace(
       ["test", "--list", "--json"],
       folder.uri.fsPath
     );
-  } catch (err: any) {
-    log.error(`Failed to spawn forge: ${err && err.message ? err.message : err}`);
+  } catch (err: unknown) {
+    log.error(`Failed to spawn forge: ${errorMessage(err)}`);
     clearFolderItems(controller, folder);
     return;
   }
@@ -135,9 +134,9 @@ export async function discoverWorkspace(
 
   let parsed: ForgeListJson;
   try {
-    parsed = parseForgeJson(result.stdout) as ForgeListJson;
-  } catch (err: any) {
-    log.error(`Failed to parse forge --list output: ${err.message || err}`);
+    parsed = parseForgeJsonAs(result.stdout, isForgeListJson, "forge --list");
+  } catch (err: unknown) {
+    log.error(`Failed to parse forge --list output: ${errorMessage(err)}`);
     clearFolderItems(controller, folder);
     return;
   }
@@ -149,8 +148,7 @@ function clearFolderItems(
   controller: vscode.TestController,
   folder: vscode.WorkspaceFolder
 ): void {
-  const folderId = `folder:${folder.uri.toString()}`;
-  controller.items.delete(folderId);
+  controller.items.delete(encodeFolderId(folder.uri.toString()));
 }
 
 async function populateController(
@@ -158,9 +156,8 @@ async function populateController(
   folder: vscode.WorkspaceFolder,
   parsed: ForgeListJson
 ): Promise<void> {
-  const folderId = `folder:${folder.uri.toString()}`;
   const folderItem = controller.createTestItem(
-    folderId,
+    encodeFolderId(folder.uri.toString()),
     folder.name,
     folder.uri
   );
@@ -181,6 +178,7 @@ async function populateController(
     const source = await parseTestSource(fileUri);
 
     const contracts = parsed[filePath];
+    if (!contracts) continue;
     const contractNames = Object.keys(contracts).sort((a, b) => {
       const la = source.contracts.get(a) ?? Number.MAX_SAFE_INTEGER;
       const lb = source.contracts.get(b) ?? Number.MAX_SAFE_INTEGER;
@@ -194,7 +192,9 @@ async function populateController(
         fileUri
       );
 
-      const sortedFns = contracts[contract].slice().sort((a, b) => {
+      const fns = contracts[contract];
+      if (!fns) continue;
+      const sortedFns = fns.slice().sort((a, b) => {
         const cleanA = a.replace(/\(.*$/, "");
         const cleanB = b.replace(/\(.*$/, "");
         const la = source.tests.get(cleanA) ?? Number.MAX_SAFE_INTEGER;

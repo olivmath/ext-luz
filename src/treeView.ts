@@ -205,11 +205,16 @@ function countLeafTests(
   let passed = 0;
   let total = 0;
   collection.forEach((item) => {
-    if (item.id.startsWith("folder:") || item.id.startsWith("path:") || item.id.startsWith("contract:")) {
+    const decoded = decodeId(item.id);
+    if (
+      decoded.kind === "folder" ||
+      decoded.kind === "path" ||
+      decoded.kind === "contract"
+    ) {
       const sub = countLeafTests(item.children, tracker);
       passed += sub.passed;
       total += sub.total;
-    } else if (item.id.startsWith("test:")) {
+    } else if (decoded.kind === "test") {
       total++;
       if (tracker.get(item.id) === "passed") passed++;
     }
@@ -247,7 +252,6 @@ function nodeFromItem(item: vscode.TestItem): TestNode {
 }
 
 function kindForItem(item: vscode.TestItem): TestKind {
-  if (item.id.startsWith("folder:")) return "folder";
   const decoded = decodeId(item.id);
   switch (decoded.kind) {
     case "path":
@@ -256,6 +260,8 @@ function kindForItem(item: vscode.TestItem): TestKind {
       return "contract";
     case "test":
       return "test";
+    case "folder":
+    case "root":
     default:
       return "folder";
   }

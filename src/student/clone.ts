@@ -16,7 +16,7 @@ export function sessionsDir(): string {
 function repoNameFromUrl(url: string): string {
   // Extract last path segment, strip .git
   const m = url.match(/\/([^\/]+?)(?:\.git)?\/?$/);
-  return m?.[1] || "repo";
+  return m?.[1] ?? "repo";
 }
 
 export function targetPathFor(
@@ -40,7 +40,7 @@ export async function cloneRepo(
   progress.report({ message: `Cloning ${repoUrl}` });
   log.info(`git clone ${repoUrl} ${fsPath}`);
 
-  return new Promise((resolve, reject) => {
+  return new Promise<CloneResult>((resolve, reject) => {
     const proc = spawn("git", ["clone", "--progress", repoUrl, fsPath]);
     let stderr = "";
     proc.stderr.setEncoding("utf8");
@@ -50,8 +50,8 @@ export async function cloneRepo(
       const lastLine = chunk.trim().split(/\r|\n/).filter(Boolean).pop();
       if (lastLine) progress.report({ message: lastLine });
     });
-    proc.on("error", (err) => reject(err));
-    proc.on("close", (code) => {
+    proc.on("error", (err: NodeJS.ErrnoException) => reject(err));
+    proc.on("close", (code: number | null) => {
       if (code !== 0) {
         reject(new Error(`git clone exited ${code}\n${stderr}`));
       } else {

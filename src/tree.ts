@@ -1,17 +1,31 @@
 import * as path from "path";
 
+export const ID_PREFIX = {
+  folder: "folder:",
+  path: "path:",
+  contract: "contract:",
+  test: "test:",
+} as const;
+
+export type IdKind = "root" | "folder" | "path" | "contract" | "test";
+
 export type DecodedId =
   | { kind: "root" }
+  | { kind: "folder"; folderUri: string }
   | { kind: "path"; filePath: string }
   | { kind: "contract"; filePath: string; contract: string }
   | { kind: "test"; filePath: string; contract: string; fn: string };
 
+export function encodeFolderId(folderUri: string): string {
+  return `${ID_PREFIX.folder}${folderUri}`;
+}
+
 export function encodePathId(filePath: string): string {
-  return `path:${filePath}`;
+  return `${ID_PREFIX.path}${filePath}`;
 }
 
 export function encodeContractId(filePath: string, contract: string): string {
-  return `contract:${filePath}:${contract}`;
+  return `${ID_PREFIX.contract}${filePath}:${contract}`;
 }
 
 export function encodeTestId(
@@ -19,26 +33,28 @@ export function encodeTestId(
   contract: string,
   fn: string
 ): string {
-  return `test:${filePath}:${contract}:${fn}`;
+  return `${ID_PREFIX.test}${filePath}:${contract}:${fn}`;
+}
+
+export function isFolderId(id: string): boolean {
+  return id.startsWith(ID_PREFIX.folder);
 }
 
 export function decodeId(id: string): DecodedId {
-  if (id === "root") {
-    return { kind: "root" };
-  }
+  if (id === "root") return { kind: "root" };
 
   const colon = id.indexOf(":");
-  if (colon === -1) {
-    return { kind: "root" };
-  }
+  if (colon === -1) return { kind: "root" };
 
-  const prefix = id.slice(0, colon);
+  const prefix = id.slice(0, colon + 1);
   const rest = id.slice(colon + 1);
 
   switch (prefix) {
-    case "path":
+    case ID_PREFIX.folder:
+      return { kind: "folder", folderUri: rest };
+    case ID_PREFIX.path:
       return { kind: "path", filePath: rest };
-    case "contract": {
+    case ID_PREFIX.contract: {
       // rest = "<filePath>:<contract>"
       const idx = rest.lastIndexOf(":");
       if (idx === -1) return { kind: "root" };
@@ -48,7 +64,7 @@ export function decodeId(id: string): DecodedId {
         contract: rest.slice(idx + 1),
       };
     }
-    case "test": {
+    case ID_PREFIX.test: {
       // rest = "<filePath>:<contract>:<fn>"
       const lastIdx = rest.lastIndexOf(":");
       if (lastIdx === -1) return { kind: "root" };
@@ -72,6 +88,7 @@ export function filtersFromId(id: string): string[] {
   const decoded = decodeId(id);
   switch (decoded.kind) {
     case "root":
+    case "folder":
       return [];
     case "path":
       return ["--match-path", decoded.filePath];

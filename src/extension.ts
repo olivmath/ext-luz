@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { errorMessage } from "./errors";
 import { discoverWorkspace } from "./forge/discovery";
 import { runItem } from "./forge/runner";
 import * as log from "./log";
@@ -8,7 +9,7 @@ import {
   endClass,
 } from "./professor/createClass";
 import { openStudentDiff, registerMockDiff } from "./professor/diff";
-import { ProfessorTreeProvider } from "./professor/panel";
+import { ClassroomNode, ProfessorTreeProvider } from "./professor/panel";
 import * as profClass from "./professor/profClass";
 import * as profStatus from "./professor/statusBar";
 import * as session from "./session";
@@ -18,11 +19,20 @@ import { submit as submitSession } from "./student/submit";
 import { TestStatusTracker } from "./testStatus";
 import { FoundryTreeProvider, TreeNode } from "./treeView";
 
+interface ExtensionPackageJSON {
+  version: string;
+  [key: string]: unknown;
+}
+
+function packageJsonOf(extension: vscode.Extension<unknown>): ExtensionPackageJSON {
+  return extension.packageJSON as ExtensionPackageJSON;
+}
+
 let controller: vscode.TestController | undefined;
 let treeProvider: FoundryTreeProvider | undefined;
 let statusTracker: TestStatusTracker | undefined;
 let professorProvider: ProfessorTreeProvider | undefined;
-let classroomViewRef: vscode.TreeView<unknown> | undefined;
+let classroomViewRef: vscode.TreeView<ClassroomNode> | undefined;
 
 export async function activate(
   context: vscode.ExtensionContext
@@ -73,7 +83,7 @@ export async function activate(
   // Dynamic view titles: surface the running build version. The activity
   // bar container already says "ext-luz" — VS Code joins them with " : "
   // so we keep the per-view title short to avoid `ext-luz: ext-luz vX`.
-  const version = context.extension.packageJSON.version as string;
+  const version = packageJsonOf(context.extension).version;
   treeView.title = `v${version}`;
   // Initial classroom title; updated dynamically by refreshClassroomContext.
   classroomView.title = `v${version}`;
@@ -103,8 +113,7 @@ export async function activate(
       "ext-luz.runTest",
       async (node?: TreeNode) => {
         if (!controller) return;
-        const target =
-          node && "testItem" in node ? node.testItem : undefined;
+        const target = testItemFromNode(node);
         if (!target) {
           vscode.window.showWarningMessage(
             "ext-luz: no test selected to run."
@@ -163,9 +172,10 @@ export async function activate(
     }),
     vscode.commands.registerCommand(
       "ext-luz.classroom.removeStudent",
-      async (node?: { student?: { nick?: string; displayName?: string } }) => {
-        const nick = node?.student?.nick;
-        const displayName = node?.student?.displayName ?? nick;
+      async (node?: ClassroomNode) => {
+        const student = node?.kind === "student" ? node.student : undefined;
+        const nick = student?.nick;
+        const displayName = student?.displayName ?? nick;
         if (!nick) {
           vscode.window.showWarningMessage(
             "ext-luz: no student selected."
@@ -220,8 +230,8 @@ export async function activate(
           await vscode.commands.executeCommand(
             "ext-luz.classroomTree.focus"
           );
-        } catch (err) {
-          log.warn(`could not focus classroomTree: ${err}`);
+        } catch (err: unknown) {
+          log.warn(`could not focus classroomTree: ${errorMessage(err)}`);
         }
       }
     }),
@@ -326,13 +336,12 @@ async function handleRunRequest(
       }
       try {
         await runItem(controller, item, run, token, statusTracker);
-      } catch (err: any) {
-        log.error(`runItem threw for ${item.id}: ${err.message || err}`);
+      } catch (err: unknown) {
+        const msg = errorMessage(err);
+        log.error(`runItem threw for ${item.id}: ${msg}`);
         run.errored(
           item,
-          new vscode.TestMessage(
-            `Internal error: ${err.message || String(err)}`
-          )
+          new vscode.TestMessage(`Internal error: ${msg}`)
         );
         statusTracker.setRecursive(item, "errored");
       }
@@ -373,11 +382,12 @@ async function refreshClassroomContext(): Promise<void> {
       classroomViewRef.title = cls.title;
       classroomViewRef.description = `#${cls.classId}`;
     } else {
-      const version =
-        (vscode.extensions.getExtension("olivmath.ext-luz")?.packageJSON
-          ?.version as string | undefined) ?? "";
+      const ext = vscode.extensions.getExtension("olivmath.ext-luz");
+      const version = ext ? packageJsonOf(ext).version : "";
       classroomViewRef.title = version ? `v${version}` : "";
-      classroomViewRef.description = undefined;
+      // VS Code's TreeView.description is `string | undefined` at runtime but
+      // typed as `string?` — `delete` is the exactOptional-friendly clear.
+      delete (classroomViewRef as { description?: string }).description;
     }
   }
   professorProvider?.refresh();
@@ -422,8 +432,8 @@ async function joinSession(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 150));
     try {
       await vscode.commands.executeCommand("ext-luz.testTree.focus");
-    } catch (err) {
-      log.warn(`could not focus testTree: ${err}`);
+    } catch (err: unknown) {
+      log.warn(`could not focus testTree: ${errorMessage(err)}`);
     }
     vscode.window.showInformationMessage(
       "ext-luz: mock student session active."
@@ -446,8 +456,9 @@ async function joinSession(): Promise<void> {
     openLabel: "Clone here",
     title: "ext-luz — choose where to clone the session repo",
   });
-  if (!picked || picked.length === 0) return;
-  const parentDir = picked[0].fsPath;
+  const pickedFolder = picked?.[0];
+  if (!pickedFolder) return;
+  const parentDir = pickedFolder.fsPath;
 
   const sessionId = session.generateId();
   const branchName = session.defaultBranchName(sessionId);
@@ -463,9 +474,10 @@ async function joinSession(): Promise<void> {
       (progress) => cloneRepo(repoUrl.trim(), sessionId, parentDir, progress)
     );
     clonePath = result.fsPath;
-  } catch (err: any) {
-    log.error(`clone failed: ${err.message || err}`);
-    vscode.window.showErrorMessage(`ext-luz: clone failed — ${err.message || err}`);
+  } catch (err: unknown) {
+    const msg = errorMessage(err);
+    log.error(`clone failed: ${msg}`);
+    vscode.window.showErrorMessage(`ext-luz: clone failed — ${msg}`);
     return;
   }
 
@@ -516,6 +528,19 @@ async function leaveSession(): Promise<void> {
   await session.clear();
   await refreshSessionContext();
   vscode.window.showInformationMessage("ext-luz: session cleared.");
+}
+
+function testItemFromNode(node: TreeNode | undefined): vscode.TestItem | undefined {
+  if (!node) return undefined;
+  switch (node.kind) {
+    case "folder":
+    case "path":
+    case "contract":
+    case "test":
+      return node.testItem;
+    default:
+      return undefined;
+  }
 }
 
 function collectTargets(
