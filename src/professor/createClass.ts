@@ -44,6 +44,15 @@ export async function createClassFlow(): Promise<ProfClass | undefined> {
   });
   if (!title) return undefined;
 
+  // Step 3 — final confirmation before we generate state and copy
+  // anything to the clipboard
+  const confirm = await vscode.window.showInformationMessage(
+    `Create class "${title.trim()}" using ${baseRepo.trim()}?`,
+    { modal: true },
+    "Create"
+  );
+  if (confirm !== "Create") return undefined;
+
   const classId = generateClassId();
   const joinUrl = makeJoinUrl(classId);
   const cls: ProfClass = {
@@ -57,18 +66,11 @@ export async function createClassFlow(): Promise<ProfClass | undefined> {
   await setActive(cls);
   await vscode.env.clipboard.writeText(joinUrl);
 
-  const choice = await vscode.window.showInformationMessage(
-    `$(check) Link copied to clipboard — ${cls.title} (#${classId})`,
-    "Copy again",
-    "End class"
+  // Non-blocking notification — the dashboard opens right after
+  // (via the createClass command in extension.ts).
+  vscode.window.showInformationMessage(
+    `Class #${classId} created — join link copied to the clipboard.`
   );
-
-  if (choice === "Copy again") {
-    await vscode.env.clipboard.writeText(joinUrl);
-    vscode.window.showInformationMessage("Link copied.");
-  } else if (choice === "End class") {
-    await setActive(undefined);
-  }
 
   return cls;
 }

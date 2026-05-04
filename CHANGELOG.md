@@ -5,6 +5,17 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.3] — 2026-05-04
+
+### Changed
+- **Create class flow** — confirmation moved to the right place:
+  1. Base repository (owner/repo or git URL)
+  2. Class title
+  3. **Modal confirmation** ("Create class \"<title>\" using <repo>?")
+  4. Dashboard opens + non-blocking notification "Class #abcd created — join link copied to the clipboard."
+
+  Previously the post-creation notification carried "Copy again" / "End class" actions, which felt like a second confirmation after the class was already live. The actions removed; clipboard copy is automatic and the same actions are still reachable from the view title bar (`$(link)` Copy class link, `$(stop-circle)` End class).
+
 ## [0.7.2] — 2026-05-04
 
 ### Changed
