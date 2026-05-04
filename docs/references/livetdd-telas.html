@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>livetdd · todas as telas V1</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface-1: #161b22;
+    --surface-2: #1c2128;
+    --surface-hover: #21262d;
+    --border: rgba(240, 246, 252, 0.1);
+    --border-strong: rgba(240, 246, 252, 0.18);
+    --text-1: #e6edf3;
+    --text-2: #9aa4ad;
+    --text-3: #6e7681;
+    --info: #4493f8;
+    --info-bg: rgba(56, 139, 253, 0.15);
+    --success: #3fb950;
+    --success-bg: rgba(46, 160, 67, 0.15);
+    --warning: #d29922;
+    --warning-bg: rgba(187, 128, 9, 0.15);
+    --danger: #f85149;
+    --danger-bg: rgba(248, 81, 73, 0.15);
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --font-mono: "SF Mono", Monaco, Consolas, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #050810;
+    font-family: var(--font-sans);
+    color: var(--text-1);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+  }
+  .page > header {
+    margin-bottom: 3rem;
+    padding-bottom: 2rem;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .page > header h1 {
+    font-size: 24px;
+    font-weight: 500;
+    margin: 0 0 0.5rem;
+  }
+  .page > header p {
+    font-size: 14px;
+    color: var(--text-2);
+    margin: 0;
+  }
+  .toc {
+    margin-top: 1.5rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 8px;
+  }
+  .toc a {
+    display: block;
+    padding: 8px 12px;
+    color: var(--text-2);
+    text-decoration: none;
+    font-size: 13px;
+    border: 0.5px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-1);
+  }
+  .toc a:hover { color: var(--text-1); border-color: var(--border-strong); }
+  .toc a span.num { color: var(--text-3); margin-right: 8px; }
+
+  section.screen {
+    margin-bottom: 4rem;
+  }
+  section.screen > .head {
+    margin-bottom: 1rem;
+  }
+  section.screen .label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+  }
+  section.screen h2 {
+    font-size: 18px;
+    font-weight: 500;
+    margin: 0 0 6px;
+  }
+  section.screen p.desc {
+    font-size: 13px;
+    color: var(--text-2);
+    margin: 0;
+    max-width: 720px;
+  }
+  .frame {
+    background: var(--bg);
+    border-radius: 12px;
+    padding: 1.5rem;
+    border: 0.5px solid var(--border);
+  }
+
+  /* sidebar (vscode-like) */
+  .sidebar {
+    width: 360px;
+    background: var(--surface-1);
+    border: 0.5px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .sidebar-wide { width: 480px; }
+  .sb-header {
+    padding: 12px 16px;
+    border-bottom: 0.5px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sb-title-uppercase {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .live-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .live-dot::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--danger);
+  }
+
+  /* buttons */
+  button, .btn {
+    width: 100%;
+    padding: 10px 14px;
+    background: transparent;
+    border: 0.5px solid var(--border-strong);
+    border-radius: 8px;
+    color: var(--text-1);
+    font-size: 13px;
+    cursor: pointer;
+    font-family: var(--font-sans);
+  }
+  button:hover { background: var(--surface-hover); }
+  button.primary {
+    background: #1f6feb;
+    border-color: #1f6feb;
+    color: #fff;
+    font-weight: 500;
+  }
+  button.primary:hover { background: #1158c7; }
+  button.warning {
+    background: var(--warning-bg);
+    border-color: rgba(187, 128, 9, 0.4);
+    color: var(--warning);
+  }
+  button.attn-active {
+    background: var(--warning-bg);
+    border-color: var(--warning);
+    color: var(--warning);
+    font-weight: 500;
+  }
+
+  /* form input */
+  input[type="text"], input[type="search"] {
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    background: var(--surface-2);
+    border: 0.5px solid var(--border-strong);
+    border-radius: 6px;
+    color: var(--text-1);
+    font-size: 13px;
+    font-family: var(--font-sans);
+  }
+  input[type="text"]:focus { outline: 1px solid var(--info); border-color: var(--info); }
+
+  /* badges */
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.5;
+  }
+  .badge.warning { background: var(--warning-bg); color: var(--warning); }
+  .badge.success { background: var(--success-bg); color: var(--success); }
+  .badge.danger { background: var(--danger-bg); color: var(--danger); }
+  .badge.info { background: var(--info-bg); color: var(--info); }
+
+  /* status dots */
+  .sdot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .sdot.typing { background: var(--info); }
+  .sdot.tests { background: var(--warning); }
+  .sdot.submitted { background: var(--success); }
+  .sdot.cloning { background: transparent; border: 1px solid var(--info); }
+  .sdot.idle { background: transparent; border: 1px solid var(--text-3); }
+
+  /* student row */
+  .row {
+    display: grid;
+    grid-template-columns: 14px 28px minmax(0,1fr) auto auto 16px;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 14px;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .row:last-child { border-bottom: none; }
+  .row.attention {
+    background: var(--warning-bg);
+  }
+  .row .name { font-size: 13px; font-weight: 500; }
+  .row .substatus {
+    font-size: 11px;
+    color: var(--text-2);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .row .ts { font-size: 11px; color: var(--text-3); white-space: nowrap; }
+  .row.attention .name,
+  .row.attention .substatus,
+  .row.attention .ts { color: var(--warning); }
+
+  /* identicons */
+  .identicon {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .identicon svg { display: block; }
+
+  /* expanded student block */
+  .expanded {
+    background: var(--surface-2);
+    border-bottom: 0.5px solid var(--border);
+    padding: 8px 14px 10px 56px;
+  }
+  .expanded .branch-info {
+    font-size: 11px;
+    color: var(--text-2);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .expanded .branch-info span.mono { font-family: var(--font-mono); }
+  .file-row {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto auto;
+    gap: 10px;
+    align-items: center;
+    padding: 4px 0;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  .file-row:hover { background: var(--surface-hover); }
+  .file-row .fname {
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .file-row .stats { font-size: 11px; color: var(--text-3); }
+  .file-row .marker { font-size: 11px; font-weight: 500; width: 14px; text-align: center; }
+  .file-row .marker.M { color: var(--warning); }
+  .file-row .marker.A { color: var(--success); }
+  .file-row .marker.D { color: var(--danger); }
+
+  .icon { width: 14px; height: 14px; flex-shrink: 0; }
+  .icon-sm { width: 11px; height: 11px; flex-shrink: 0; }
+
+  .chevron-r { transform: rotate(0deg); }
+  .chevron-d { transform: rotate(0deg); }
+
+  /* link card */
+  .copy-banner {
+    background: var(--success-bg);
+    border: 0.5px solid rgba(46, 160, 67, 0.3);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .copy-banner span { font-size: 13px; color: var(--success); font-weight: 500; }
+  .link-box {
+    background: var(--surface-2);
+    border: 0.5px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-2);
+    margin-bottom: 12px;
+    word-break: break-all;
+  }
+
+  /* test explorer */
+  .test-row {
+    padding: 5px 14px 5px 38px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .test-row.fail-selected {
+    background: var(--danger-bg);
+  }
+  .test-row.fail-selected span:not(.icon) { color: var(--danger); font-weight: 500; }
+  .test-row.fail span:not(.icon) { color: var(--danger); }
+  .test-file-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+  }
+
+  /* progress bar */
+  .progress-track {
+    height: 4px;
+    background: var(--surface-2);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--warning);
+    transition: width 0.3s;
+  }
+  .progress-fill.full { background: var(--success); }
+
+  /* diff view (telão de codigo) */
+  .diff-frame {
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    width: 100%;
+    max-width: 960px;
+  }
+  .diff-header {
+    padding: 10px 16px;
+    border-bottom: 0.5px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .diff-header .breadcrumb { color: var(--text-2); }
+  .diff-header .breadcrumb b { color: var(--text-1); font-weight: 500; }
+  .diff-body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .diff-side {
+    border-right: 0.5px solid var(--border);
+  }
+  .diff-side:last-child { border-right: none; }
+  .diff-side .side-label {
+    font-family: var(--font-sans);
+    padding: 4px 12px;
+    border-bottom: 0.5px solid var(--border);
+    font-size: 11px;
+    color: var(--text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .dline {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    column-gap: 8px;
+    padding: 0 12px;
+  }
+  .dline .ln { color: var(--text-3); user-select: none; text-align: right; }
+  .dline.added { background: rgba(46, 160, 67, 0.15); }
+  .dline.added .ln { color: var(--success); }
+  .dline.removed { background: rgba(248, 81, 73, 0.15); }
+  .dline.removed .ln { color: var(--danger); }
+  .dline.placeholder { background: rgba(110, 118, 129, 0.08); }
+
+  /* device-flow code */
+  .device-code {
+    background: var(--surface-2);
+    border: 0.5px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 18px 16px;
+    text-align: center;
+    margin: 14px 0;
+  }
+  .device-code .code-text {
+    font-family: var(--font-mono);
+    font-size: 28px;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    color: var(--text-1);
+  }
+  .device-code .code-label {
+    font-size: 11px;
+    color: var(--text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+  }
+
+  /* loader pulse */
+  .pulse {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--info);
+    animation: pulse 1.4s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+
+  /* notifications */
+  .notif {
+    background: var(--surface-1);
+    border: 0.5px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 12px 14px;
+    display: flex;
+    gap: 10px;
+    margin-bottom: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    max-width: 380px;
+  }
+  .notif .ico {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .notif .body { font-size: 13px; flex: 1; }
+  .notif .body b { font-weight: 500; }
+  .notif .body .sub { color: var(--text-2); font-size: 12px; margin-top: 2px; }
+  .notif .actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .notif .actions button { width: auto; padding: 5px 10px; font-size: 12px; }
+
+  /* status bar */
+  .statusbar {
+    background: #0066b8;
+    color: #fff;
+    padding: 4px 0;
+    display: flex;
+    font-size: 12px;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .statusbar .item {
+    padding: 2px 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-right: 0.5px solid rgba(255,255,255,0.15);
+  }
+  .statusbar .item:last-child { border-right: none; }
+  .statusbar .item:hover { background: rgba(255,255,255,0.1); cursor: pointer; }
+
+  /* cloning state */
+  .clone-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    font-size: 13px;
+  }
+  .clone-row.done { color: var(--text-3); }
+  .clone-row.active { color: var(--text-1); }
+  .clone-row.pending { color: var(--text-3); }
+  .clone-row .check {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  /* submit ok block */
+  .submit-ok {
+    background: var(--success-bg);
+    border: 0.5px solid rgba(46, 160, 67, 0.3);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+  .submit-ok .top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--success);
+    font-weight: 500;
+    font-size: 13px;
+  }
+  .submit-ok .meta {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-2);
+    margin-top: 6px;
+  }
+  .submit-ok .info {
+    font-size: 12px;
+    color: var(--text-2);
+    margin-top: 6px;
+  }
+
+  /* misc */
+  hr.sep { border: none; border-top: 0.5px solid var(--border); margin: 12px 0; }
+  .gap-sm > * + * { margin-top: 8px; }
+  .row-form { padding: 14px 16px; }
+  .row-form label { font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.08em; }
+  .row-form input { margin-top: 6px; margin-bottom: 12px; }
+
+</style>
+</head>
+<body>
+
+<div class="page">
+
+<header>
+  <h1>livetdd · todas as telas V1</h1>
+  <p>14 telas mockadas — 6 prof, 6 aluno, 2 transversais. Tema dark VS Code. Identicons inline com paleta GitHub.</p>
+  <nav class="toc">
+    <a href="#t1"><span class="num">01</span>boas-vindas (prof)</a>
+    <a href="#t2"><span class="num">02</span>criar aula</a>
+    <a href="#t3"><span class="num">03</span>aula criada</a>
+    <a href="#t4"><span class="num">04</span>painel da turma</a>
+    <a href="#t5"><span class="num">05</span>aluno expandido</a>
+    <a href="#t6"><span class="num">06</span>diff side-by-side</a>
+    <a href="#t7"><span class="num">07</span>entrar via link</a>
+    <a href="#t8"><span class="num">08</span>login github</a>
+    <a href="#t9"><span class="num">09</span>clonando</a>
+    <a href="#t10"><span class="num">10</span>sidebar do aluno</a>
+    <a href="#t11"><span class="num">11</span>test explorer</a>
+    <a href="#t12"><span class="num">12</span>submetido</a>
+    <a href="#t13"><span class="num">13</span>notificações</a>
+    <a href="#t14"><span class="num">14</span>status bar</a>
+  </nav>
+</header>
+
+<!-- ============ TELA 1 ============ -->
+<section class="screen" id="t1">
+  <div class="head">
+    <div class="label">PROF · 01</div>
+    <h2>Boas-vindas (sem aula ativa)</h2>
+    <p class="desc">Painel lateral com dois caminhos: criar uma aula nova ou entrar com link. Histórico das últimas aulas para reabrir rápido.</p>
+  </div>
+  <div class="frame">
+    <div class="sidebar">
+      <div class="sb-header">
+        <span class="sb-title-uppercase">livetdd</span>
+      </div>
+      <div style="padding: 16px;">
+        <div style="font-size: 13px; color: var(--text-2); margin-bottom: 14px;">Aulas ao vivo</div>
+        <div class="gap-sm">
+          <button class="primary">Criar aula</button>
+          <button>Entrar com link</button>
+        </div>
+        <hr class="sep" style="margin-top: 18px;">
+        <div style="font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px;">Recentes</div>
+        <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px;">
+          <span>Validador de CPF</span>
+          <span style="color: var(--text-3);">ontem</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px;">
+          <span>FizzBuzz · TDD</span>
+          <span style="color: var(--text-3);">3 dias</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px;">
+          <span>Solidity flipper</span>
+          <span style="color: var(--text-3);">semana passada</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TELA 2 ============ -->
+<section class="screen" id="t2">
+  <div class="head">
+    <div class="label">PROF · 02</div>
+    <h2>Criar aula (formulário)</h2>
+    <p class="desc">Repositório base com autocomplete dos repos do GitHub do prof. Título livre. Confirmar gera o link e copia.</p>
+  </div>
+  <div class="frame">
+    <div class="sidebar">
+      <div class="sb-header">
+        <span class="sb-title-uppercase">nova aula</span>
+      </div>
+      <div class="row-form">
+        <label>Repositório base</label>
+        <input type="text" value="huntly/cpf-validator" />
+
+        <label>Título da aula</label>
+        <input type="text" value="Validador de CPF · TDD" />
+
+        <div style="display: flex; gap: 8px; margin-top: 8px;">
+          <button style="flex: 1;">Cancelar</button>
+          <button class="primary" style="flex: 1.5;">Criar e copiar link</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TELA 3 ============ -->
+<section class="screen" id="t3">
+  <div class="head">
+    <div class="label">PROF · 03</div>
+    <h2>Aula criada (link copiado)</h2>
+    <p class="desc">Confirmação visual de que o link já está na área de transferência. Aula entra em modo "aguardando alunos" até o primeiro entrar.</p>
+  </div>
+  <div class="frame">
+    <div class="sidebar">
+      <div class="sb-header">
+        <span class="sb-title-uppercase">aula · #a3f2</span>
+      </div>
+      <div style="padding: 16px;">
+        <div style="font-size: 14px; font-weight: 500; margin-bottom: 4px;">Validador de CPF · TDD</div>
+        <div style="font-size: 12px; color: var(--text-2); margin-bottom: 16px;">aguardando alunos</div>
+
+        <div class="copy-banner">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--success);">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+          <span>link copiado pra área de transferência</span>
+        </div>
+
+        <div class="link-box">vscode://huntly.livetdd/join?id=a3f2</div>
+
+        <div style="display: flex; gap: 8px;">
+          <button style="flex: 1;">Copiar de novo</button>
+          <button style="flex: 1;">Encerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TELA 4 ============ -->
+<section class="screen" id="t4">
+  <div class="head">
+    <div class="label">PROF · 04</div>
+    <h2>Painel da turma (ao vivo)</h2>
+    <p class="desc">Lista de alunos com identicon, status, score e timestamp. Pediu ajuda destaca a linha inteira em âmbar. Aluno sem entrar fica esmaecido.</p>
+  </div>
+  <div class="frame">
+    <div class="sidebar sidebar-wide">
+      <div class="sb-header">
+        <div>
+          <div style="font-size: 13px; font-weight: 500;">Validador de CPF · #a3f2</div>
+          <div style="font-size: 11px; color: var(--text-2); margin-top: 2px;">5 ativos · 1 ainda não entrou</div>
+        </div>
+        <span class="live-dot">ao vivo</span>
+      </div>
+      <div style="padding: 8px 12px; border-bottom: 0.5px solid var(--border);">
+        <input type="text" placeholder="filtrar por nome ou status">
+      </div>
+
+      <!-- joao -->
+      <div class="row">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-3);">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+        <div class="identicon">
+          <svg width="20" height="20" viewBox="0 0 5 5">
+            <rect x="0" y="0" width="1" height="1" fill="#378ADD"/><rect x="4" y="0" width="1" height="1" fill="#378ADD"/>
+            <rect x="2" y="1" width="1" height="1" fill="#378ADD"/>
+            <rect x="0" y="2" width="1" height="1" fill="#378ADD"/><rect x="2" y="2" width="1" height="1" fill="#378ADD"/><rect x="4" y="2" width="1" height="1" fill="#378ADD"/>
+            <rect x="2" y="3" width="1" height="1" fill="#378ADD"/>
+            <rect x="0" y="4" width="1" height="1" fill="#378ADD"/><rect x="4" y="4" width="1" height="1" fill="#378ADD"/>
+          </svg>
+        </div>
+        <div>
+          <div class="name">João Silva</div>
+          <div class="substatus"><span class="sdot typing"></span>digitando</div>
+        </div>
+        <span class="badge warning">5/10</span>
+        <span class="ts">agora</span>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color: var(--text-3);"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+      </div>
+
+      <!-- maria - pediu ajuda -->
+      <div class="row attention">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--warning);">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+        <div class="identicon" style="background: rgba(0,0,0,0.3);">
+          <svg width="20" height="20" viewBox="0 0 5 5">
+            <rect x="1" y="0" width="3" height="1" fill="#D85A30"/>
+            <rect x="0" y="1" width="1" height="1" fill="#D85A30"/><rect x="4" y="1" width="1" height="1" fill="#D85A30"/>
+            <rect x="2" y="2" width="1" height="1" fill="#D85A30"/>
+            <rect x="0" y="3" width="1" height="1" fill="#D85A30"/><rect x="4" y="3" width="1" height="1" fill="#D85A30"/>
+            <rect x="1" y="4" width="3" height="1" fill="#D85A30"/>
+          </svg>
+        </div>
+        <div>
+          <div class="name">Maria Santos</div>
+          <div class="substatus">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/>
+            </svg>
+            pediu ajuda
+          </div>
+        </div>
+        <span class="badge warning" style="background: rgba(0,0,0,0.25);">3/10</span>
+        <span class="ts">há 12s</span>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+      </div>
+
+      <!-- ana - submetido -->
+      <div class="row">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-3);">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+        <div class="identicon">
+          <svg width="20" height="20" viewBox="0 0 5 5">
+            <rect x="2" y="0" width="1" height="1" fill="#1D9E75"/>
+            <rect x="1" y="1" width="3" height="1" fill="#1D9E75"/>
+            <rect x="0" y="2" width="5" height="1" fill="#1D9E75"/>
+            <rect x="1" y="3" width="3" height="1" fill="#1D9E75"/>
+            <rect x="2" y="4" width="1" height="1" fill="#1D9E75"/>
+          </svg>
+        </div>
+        <div>
+          <div class="name">Ana Costa</div>
+          <div class="substatus">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            submeteu
+          </div>
+        </div>
+        <span class="badge success">10/10</span>
+        <span class="ts">há 5min</span>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color: var(--text-3);"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+      </div>
+
+      <!-- pedro - cloning -->
+      <div class="row">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-3);">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+        <div class="identicon">
+          <svg width="20" height="20" viewBox="0 0 5 5">
+            <rect x="0" y="0" width="1" height="1" fill="#7F77DD"/><rect x="4" y="0" width="1" height="1" fill="#7F77DD"/>
+            <rect x="1" y="1" width="1" height="1" fill="#7F77DD"/><rect x="3" y="1" width="1" height="1" fill="#7F77DD"/>
+            <rect x="2" y="2" width="1" height="1" fill="#7F77DD"/>
+            <rect x="1" y="3" width="1" height="1" fill="#7F77DD"/><rect x="3" y="3" width="1" height="1" fill="#7F77DD"/>
+            <rect x="0" y="4" width="1" height="1" fill="#7F77DD"/><rect x="4" y="4" width="1" height="1" fill="#7F77DD"/>
+          </svg>
+        </div>
+        <div>
+          <div class="name">Pedro Lima</div>
+          <div class="substatus"><span class="sdot cloning"></span>clonando</div>
+        </div>
+        <span style="font-size: 11px; color: var(--text-3);">—</span>
+        <span class="ts">há 1min</span>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color: var(--text-3);"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+      </div>
+
+      <!-- lucia - falhando -->
+      <div class="row">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-3);">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+        <div class="identicon">
+          <svg width="20" height="20" viewBox="0 0 5 5">
+            <rect x="0" y="0" width="2" height="1" fill="#BA7517"/><rect x="3" y="0" width="2" height="1" fill="#BA7517"/>
+            <rect x="0" y="1" width="1" height="1" fill="#BA7517"/><rect x="4" y="1" width="1" height="1" fill="#BA7517"/>
+            <rect x="0" y="3" width="1" height="1" fill="#BA7517"/><rect x="4" y="3" width="1" height="1" fill="#BA7517"/>
+            <rect x="0" y="4" width="2" height="1" fill="#BA7517"/><rect x="3" y="4" width="2" height="1" fill="#BA7517"/>
+          </svg>
+        </div>
+        <div>
+          <div class="name">Lucia Gomez</div>
+          <div class="substatus"><span class="sdot tests"></span>rodou os testes</div>
+        </div>
+        <span class="badge danger">0/10</span>
+        <span class="ts">há 30s</span>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color: var(--text-3);"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+      </div>
+
+      <!-- carlos - sem entrar -->
+      <div class="row" style="opacity: 0.55;">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-3);">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+        <div class="identicon" style="background: var(--surface-2);">
+          <svg width="20" height="20" viewBox="0 0 5 5">
+            <rect x="1" y="1" width="3" height="3" fill="var(--text-3)" opacity="0.3"/>
+          </svg>
+        </div>
+        <div>
+          <div class="name" style="color: var(--text-2);">Carlos Souza</div>
+          <div class="substatus"><span class="sdot idle"></span>não entrou</div>
+        </div>
+        <span style="font-size: 11px; color: var(--text-3);">—</span>
+        <span class="ts">—</span>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color: var(--text-3);"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ============ TELA 5 ============ -->
+<section class="screen" id="t5">
+  <div class="head">
+    <div class="label">PROF · 05</div>
+    <h2>Aluno expandido (após submit)</h2>
+    <p class="desc">Linha colapsável revela branch, commits e arquivos do diff. Cada arquivo é clicável e abre o diff side-by-side no editor (tela 6).</p>
+  </div>
+  <div class="frame">
+    <div class="sidebar sidebar-wide">
+      <div class="sb-header">
+        <span class="sb-title-uppercase">turma · #a3f2</span>
+        <span class="live-dot">ao vivo</span>
+      </div>
+
+      <!-- ana expanded -->
+      <div class="row">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-2);">
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
+        <div class="identicon">
+          <svg width="20" height="20" viewBox="0 0 5 5">
+            <rect x="2" y="0" width="1" height="1" fill="#1D9E75"/>
+            <rect x="1" y="1" width="3" height="1" fill="#1D9E75"/>
+            <rect x="0" y="2" width="5" height="1" fill="#1D9E75"/>
+            <rect x="1" y="3" width="3" height="1" fill="#1D9E75"/>
+            <rect x="2" y="4" width="1" height="1" fill="#1D9E75"/>
+          </svg>
+        </div>
+        <div>
+          <div class="name">Ana Costa</div>
+          <div class="substatus">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            submeteu
+          </div>
+        </div>
+        <span class="badge success">10/10</span>
+        <span class="ts">há 5min</span>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color: var(--text-3);"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+      </div>
+
+      <div class="expanded">
+        <div class="branch-info">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+          <span class="mono">ana-costa/a3f2</span>
+          <span>· 3 commits · </span>
+          <span class="mono" style="color: var(--text-1);">a4f9c2</span>
+        </div>
+
+        <div class="file-row">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-3);"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span class="fname">src/Flipper.sol</span>
+          <span class="stats">+12 −2</span>
+          <span class="marker M">M</span>
+        </div>
+        <div class="file-row">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-3);"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span class="fname">test/Flipper.t.sol</span>
+          <span class="stats">+30 −0</span>
+          <span class="marker A">A</span>
+        </div>
+      </div>
+
+      <!-- next student collapsed -->
+      <div class="row">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-3);">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+        <div class="identicon">
+          <svg width="20" height="20" viewBox="0 0 5 5">
+            <rect x="0" y="0" width="1" height="1" fill="#378ADD"/><rect x="4" y="0" width="1" height="1" fill="#378ADD"/>
+            <rect x="2" y="1" width="1" height="1" fill="#378ADD"/>
+            <rect x="0" y="2" width="1" height="1" fill="#378ADD"/><rect x="2" y="2" width="1" height="1" fill="#378ADD"/><rect x="4" y="2" width="1" height="1" fill="#378ADD"/>
+            <rect x="2" y="3" width="1" height="1" fill="#378ADD"/>
+            <rect x="0" y="4" width="1" height="1" fill="#378ADD"/><rect x="4" y="4" width="1" height="1" fill="#378ADD"/>
+          </svg>
+        </div>
+        <div>
+          <div class="name">João Silva</div>
+          <div class="substatus"><span class="sdot typing"></span>digitando</div>
+        </div>
+        <span class="badge warning">5/10</span>
+        <span class="ts">agora</span>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color: var(--text-3);"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ============ TELA 6 ============ -->
+<section class="screen" id="t6">
+  <div class="head">
+    <div class="label">PROF · 06</div>
+    <h2>Diff side-by-side</h2>
+    <p class="desc">Editor padrão do VS Code aberto em modo diff. Esquerda: <code style="font-family:var(--font-mono); font-size:12px;">main</code>. Direita: branch do aluno. Linhas adicionadas em verde, removidas em vermelho.</p>
+  </div>
+  <div class="frame">
+    <div class="diff-frame">
+      <div class="diff-header">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-3);"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span class="breadcrumb"><b>Ana Costa</b> · src/Flipper.sol · diff vs main</span>
+        <span style="margin-left: auto;" class="badge success">10/10</span>
+      </div>
+      <div class="diff-body">
+        <div class="diff-side">
+          <div class="side-label">main</div>
+          <div class="dline"><span class="ln">1</span><span>// SPDX-License-Identifier: MIT</span></div>
+          <div class="dline"><span class="ln">2</span><span>pragma solidity ^0.8.13;</span></div>
+          <div class="dline"><span class="ln">3</span><span>&nbsp;</span></div>
+          <div class="dline"><span class="ln">4</span><span>contract Flipper {</span></div>
+          <div class="dline"><span class="ln">5</span><span>&nbsp;&nbsp;bool state = false;</span></div>
+          <div class="dline placeholder"><span class="ln">&nbsp;</span><span>&nbsp;</span></div>
+          <div class="dline placeholder"><span class="ln">&nbsp;</span><span>&nbsp;</span></div>
+          <div class="dline placeholder"><span class="ln">&nbsp;</span><span>&nbsp;</span></div>
+          <div class="dline placeholder"><span class="ln">&nbsp;</span><span>&nbsp;</span></div>
+          <div class="dline"><span class="ln">6</span><span>&nbsp;&nbsp;event Flippado();</span></div>
+          <div class="dline"><span class="ln">7</span><span>&nbsp;</span></div>
+          <div class="dline"><span class="ln">8</span><span>&nbsp;&nbsp;function flip() public {</span></div>
+          <div class="dline placeholder"><span class="ln">&nbsp;</span><span>&nbsp;</span></div>
+          <div class="dline"><span class="ln">9</span><span>&nbsp;&nbsp;&nbsp;&nbsp;state = !state;</span></div>
+          <div class="dline"><span class="ln">10</span><span>&nbsp;&nbsp;&nbsp;&nbsp;emit Flippado();</span></div>
+          <div class="dline"><span class="ln">11</span><span>&nbsp;&nbsp;}</span></div>
+          <div class="dline"><span class="ln">12</span><span>}</span></div>
+        </div>
+        <div class="diff-side">
+          <div class="side-label">ana-costa/a3f2</div>
+          <div class="dline"><span class="ln">1</span><span>// SPDX-License-Identifier: MIT</span></div>
+          <div class="dline"><span class="ln">2</span><span>pragma solidity ^0.8.13;</span></div>
+          <div class="dline"><span class="ln">3</span><span>&nbsp;</span></div>
+          <div class="dline"><span class="ln">4</span><span>contract Flipper {</span></div>
+          <div class="dline"><span class="ln">5</span><span>&nbsp;&nbsp;bool state = false;</span></div>
+          <div class="dline added"><span class="ln">6</span><span>&nbsp;&nbsp;address private owner;</span></div>
+          <div class="dline added"><span class="ln">7</span><span>&nbsp;</span></div>
+          <div class="dline added"><span class="ln">8</span><span>&nbsp;&nbsp;error OnlyOwner();</span></div>
+          <div class="dline added"><span class="ln">9</span><span>&nbsp;</span></div>
+          <div class="dline"><span class="ln">10</span><span>&nbsp;&nbsp;event Flippado();</span></div>
+          <div class="dline"><span class="ln">11</span><span>&nbsp;</span></div>
+          <div class="dline"><span class="ln">12</span><span>&nbsp;&nbsp;function flip() public {</span></div>
+          <div class="dline added"><span class="ln">13</span><span>&nbsp;&nbsp;&nbsp;&nbsp;if (msg.sender != owner) revert OnlyOwner();</span></div>
+          <div class="dline"><span class="ln">14</span><span>&nbsp;&nbsp;&nbsp;&nbsp;state = !state;</span></div>
+          <div class="dline"><span class="ln">15</span><span>&nbsp;&nbsp;&nbsp;&nbsp;emit Flippado();</span></div>
+          <div class="dline"><span class="ln">16</span><span>&nbsp;&nbsp;}</span></div>
+          <div class="dline"><span class="ln">17</span><span>}</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TELA 7 ============ -->
+<section class="screen" id="t7">
+  <div class="head">
+    <div class="label">ALUNO · 07</div>
+    <h2>Entrar via link</h2>
+    <p class="desc">Modal aparece ao clicar no <code style="font-family:var(--font-mono); font-size:12px;">vscode://livetdd/join?id=xxx</code>. Confirma o convite, mostra a pasta destino.</p>
+  </div>
+  <div class="frame">
+    <div class="sidebar">
+      <div class="sb-header">
+        <span class="sb-title-uppercase">convite</span>
+      </div>
+      <div style="padding: 18px 16px;">
+        <div style="font-size: 14px; font-weight: 500; margin-bottom: 4px;">Você foi convidado para uma aula</div>
+        <div style="font-size: 13px; color: var(--text-2); margin-bottom: 16px;">Validador de CPF · TDD · por @huntly</div>
+        <div style="background: var(--surface-2); border-radius: 6px; padding: 12px; margin-bottom: 16px; font-size: 12px; color: var(--text-2);">
+          Vamos clonar <span style="font-family: var(--font-mono); color: var(--text-1);">huntly/cpf-validator</span> em <span style="font-family: var(--font-mono); color: var(--text-1);">~/Code/aulas/cpf-a3f2</span>
+        </div>
+        <div class="gap-sm">
+          <button class="primary">Aceitar e clonar</button>
+          <button>Escolher outra pasta</button>
+          <button style="border: none;">Recusar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TELA 8 ============ -->
+<section class="screen" id="t8">
+  <div class="head">
+    <div class="label">ALUNO · 08</div>
+    <h2>Login GitHub (device flow)</h2>
+    <p class="desc">Aparece após aceitar o convite, se ainda não autenticado. Sem callback URL — fluxo padrão de aplicações nativas.</p>
+  </div>
+  <div class="frame">
+    <div class="sidebar">
+      <div class="sb-header">
+        <span class="sb-title-uppercase">login</span>
+      </div>
+      <div style="padding: 18px 16px;">
+        <div style="font-size: 13px; color: var(--text-2); line-height: 1.6; margin-bottom: 6px;">Abra a URL no navegador e digite o código abaixo:</div>
+        <div style="font-size: 13px; color: var(--info); font-family: var(--font-mono); margin-bottom: 14px;">github.com/login/device</div>
+
+        <div class="device-code">
+          <div class="code-label">seu código</div>
+          <div class="code-text">A4F9-C2B7</div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface-2); border-radius: 6px;">
+          <span class="pulse"></span>
+          <span style="font-size: 12px; color: var(--text-2);">aguardando autorização...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TELA 9 ============ -->
+<section class="screen" id="t9">
+  <div class="head">
+    <div class="label">ALUNO · 09</div>
+    <h2>Clonando</h2>
+    <p class="desc">Estado de progresso após autorizar. Etapas em sequência: forkar → clonar → abrir workspace.</p>
+  </div>
+  <div class="frame">
+    <div class="sidebar">
+      <div class="sb-header">
+        <span class="sb-title-uppercase">preparando workspace</span>
+      </div>
+      <div style="padding: 18px 16px;">
+        <div class="clone-row done">
+          <svg class="check" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Forkando huntly/cpf-validator</span>
+        </div>
+        <div class="clone-row active">
+          <span class="pulse"></span>
+          <span>Clonando em ~/Code/aulas/cpf-a3f2...</span>
+        </div>
+        <div class="clone-row pending">
+          <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/></svg>
+          <span>Abrindo workspace</span>
+        </div>
+
+        <hr class="sep" style="margin: 16px 0 12px;">
+        <div style="font-size: 11px; color: var(--text-3); font-family: var(--font-mono); line-height: 1.7;">
+          <div>$ gh repo fork huntly/cpf-validator</div>
+          <div style="color: var(--success);">✓ created fork mariasantos/cpf-validator</div>
+          <div>$ git clone https://github.com/mariasantos/cpf-validator.git ~/Code/aulas/cpf-a3f2</div>
+          <div>Cloning into '~/Code/aulas/cpf-a3f2'...</div>
+          <div>Receiving objects: 73% (47/64)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TELA 10 ============ -->
+<section class="screen" id="t10">
+  <div class="head">
+    <div class="label">ALUNO · 10</div>
+    <h2>Sidebar do aluno (durante a aula)</h2>
+    <p class="desc">Painel lateral fixo durante a aula. Score grande no topo, lista de testes do Test Explorer abaixo, botões de ação no rodapé.</p>
+  </div>
+  <div class="frame">
+    <div class="sidebar">
+      <div class="sb-header">
+        <div>
+          <div style="font-size: 13px; font-weight: 500;">Validador de CPF</div>
+          <div style="font-size: 11px; color: var(--text-2); margin-top: 2px;">conectado · @huntly online</div>
+        </div>
+      </div>
+
+      <div style="padding: 14px 16px; border-bottom: 0.5px solid var(--border);">
+        <div style="display: flex; justify-content: space-between; align-items: baseline;">
+          <span style="font-size: 12px; color: var(--text-2);">Testes</span>
+          <span style="font-size: 24px; font-weight: 500;">5<span style="font-size: 14px; color: var(--text-3); font-weight: 400;">/10</span></span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width: 50%;"></div>
+        </div>
+      </div>
+
+      <div style="padding: 4px 0;">
+        <div class="test-row">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>aceita CPF formatado</span>
+        </div>
+        <div class="test-row">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>aceita CPF sem formatação</span>
+        </div>
+        <div class="test-row">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>trim espaços</span>
+        </div>
+        <div class="test-row">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>rejeita string vazia</span>
+        </div>
+        <div class="test-row">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>rejeita comprimento incorreto</span>
+        </div>
+        <div class="test-row fail">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          <span>rejeita 11 dígitos iguais</span>
+        </div>
+        <div class="test-row fail">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          <span>valida primeiro dígito verificador</span>
+        </div>
+      </div>
+
+      <div style="padding: 12px 14px; border-top: 0.5px solid var(--border); display: flex; gap: 8px;">
+        <button class="primary" style="flex: 1;">Submeter</button>
+        <button class="warning" style="flex: 1;">Pedir atenção</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TELA 11 ============ -->
+<section class="screen" id="t11">
+  <div class="head">
+    <div class="label">ALUNO · 11</div>
+    <h2>Test Explorer</h2>
+    <p class="desc">Réplica do Test Explorer nativo do VS Code (herdado do ext-luz). Adições: badge de score, contagem com duração, teste falhando selecionado.</p>
+  </div>
+  <div class="frame">
+    <div class="sidebar">
+      <div class="sb-header">
+        <span class="sb-title-uppercase">testing</span>
+        <div style="display: flex; gap: 12px; color: var(--text-2);">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 6v6"/></svg>
+        </div>
+      </div>
+
+      <div style="padding: 8px 14px; border-bottom: 0.5px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+        <span class="badge warning">5/10 passing</span>
+        <span style="font-size: 11px; color: var(--text-3);">183ms</span>
+      </div>
+
+      <div style="padding: 8px 12px; border-bottom: 0.5px solid var(--border);">
+        <input type="text" placeholder="filtrar (e.g. text, !exclude, @tag)">
+      </div>
+
+      <div class="test-file-header">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-2);"><polyline points="6 9 12 15 18 9"/></svg>
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span style="font-family: var(--font-mono); font-size: 12px;">test/cpf.test.js</span>
+        <span style="margin-left: auto; font-size: 11px; color: var(--text-3);">5/10</span>
+      </div>
+
+      <div style="padding: 0 0 6px;">
+        <div class="test-row">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>aceita CPF formatado</span>
+        </div>
+        <div class="test-row">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>aceita CPF sem formatação</span>
+        </div>
+        <div class="test-row">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>trim espaços</span>
+        </div>
+        <div class="test-row">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>rejeita string vazia</span>
+        </div>
+        <div class="test-row">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>rejeita comprimento incorreto</span>
+        </div>
+        <div class="test-row fail-selected">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          <span>rejeita 11 dígitos iguais</span>
+        </div>
+        <div class="test-row fail">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          <span>valida primeiro dígito verificador</span>
+        </div>
+        <div class="test-row fail">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          <span>valida segundo dígito verificador</span>
+        </div>
+        <div class="test-row fail">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          <span>rejeita CPFs inválidos conhecidos</span>
+        </div>
+        <div class="test-row fail">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          <span>aceita CPFs válidos conhecidos</span>
+        </div>
+      </div>
+
+      <div style="border-top: 0.5px solid var(--border); padding: 10px 12px; background: var(--surface-2);">
+        <div style="font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px;">erro · rejeita 11 dígitos iguais</div>
+        <div style="font-family: var(--font-mono); font-size: 11px; color: var(--danger); line-height: 1.6;">
+          AssertionError: expected false to be true<br>
+          &nbsp;&nbsp;at cpf.test.js:42:18
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TELA 12 ============ -->
+<section class="screen" id="t12">
+  <div class="head">
+    <div class="label">ALUNO · 12</div>
+    <h2>Submetido (aguardando review)</h2>
+    <p class="desc">Após o push, sidebar muda. Bloco verde no topo confirma sha e score. Botão de submeter vira "submeter de novo" — pode iterar até o prof comentar.</p>
+  </div>
+  <div class="frame">
+    <div class="sidebar">
+      <div class="sb-header">
+        <div>
+          <div style="font-size: 13px; font-weight: 500;">Validador de CPF</div>
+          <div style="font-size: 11px; color: var(--text-2); margin-top: 2px;">conectado · @huntly online</div>
+        </div>
+      </div>
+
+      <div style="padding: 14px 16px; border-bottom: 0.5px solid var(--border);">
+        <div class="submit-ok">
+          <div class="top">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Submetido · 10/10</span>
+          </div>
+          <div class="meta">ana-costa/a3f2 · a4f9c2</div>
+          <div class="info">o prof recebeu sua submissão. você pode continuar editando.</div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: baseline;">
+          <span style="font-size: 12px; color: var(--text-2);">Testes</span>
+          <span style="font-size: 24px; font-weight: 500; color: var(--success);">10<span style="font-size: 14px; color: var(--text-3); font-weight: 400;">/10</span></span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill full" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <div style="padding: 12px 14px; border-top: 0.5px solid var(--border); display: flex; gap: 8px;">
+        <button style="flex: 1;">Submeter de novo</button>
+        <button class="warning" style="flex: 1;">Pedir atenção</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TELA 13 ============ -->
+<section class="screen" id="t13">
+  <div class="head">
+    <div class="label">SISTEMA · 13</div>
+    <h2>Notificações</h2>
+    <p class="desc">Toasts nativos do VS Code disparados em momentos-chave dos dois lados. Cada um tem ação contextual quando relevante.</p>
+  </div>
+  <div class="frame">
+    <div style="display: flex; gap: 32px; flex-wrap: wrap;">
+
+      <div style="flex: 1; min-width: 380px;">
+        <div class="label" style="margin-bottom: 12px;">PROF</div>
+
+        <div class="notif">
+          <svg class="ico icon" viewBox="0 0 24 24" fill="none" stroke="var(--info)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+          <div class="body">
+            <b>João Silva entrou na aula</b>
+            <div class="sub">Validador de CPF · #a3f2</div>
+          </div>
+        </div>
+
+        <div class="notif" style="border-color: rgba(187, 128, 9, 0.4);">
+          <svg class="ico icon" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+          <div class="body">
+            <b>Maria Santos pediu ajuda</b>
+            <div class="sub">3/10 testes passando</div>
+            <div class="actions">
+              <button>Ver no painel</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="notif">
+          <svg class="ico icon" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <div class="body">
+            <b>Ana Costa submeteu</b>
+            <div class="sub">10/10 · branch ana-costa/a3f2</div>
+            <div class="actions">
+              <button>Ver diff</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="flex: 1; min-width: 380px;">
+        <div class="label" style="margin-bottom: 12px;">ALUNO</div>
+
+        <div class="notif">
+          <svg class="ico icon" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <div class="body">
+            <b>Conectado à aula de @huntly</b>
+            <div class="sub">Validador de CPF · TDD</div>
+          </div>
+        </div>
+
+        <div class="notif">
+          <svg class="ico icon" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <div class="body">
+            <b>Push concluído</b>
+            <div class="sub">commit a4f9c2 · ana-costa/a3f2</div>
+          </div>
+        </div>
+
+        <div class="notif" style="border-color: rgba(248, 81, 73, 0.4);">
+          <svg class="ico icon" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <div class="body">
+            <b>Erro ao submeter</b>
+            <div class="sub">rede instável — tentando reconectar...</div>
+            <div class="actions">
+              <button>Tentar agora</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ============ TELA 14 ============ -->
+<section class="screen" id="t14">
+  <div class="head">
+    <div class="label">SISTEMA · 14</div>
+    <h2>Status bar</h2>
+    <p class="desc">Item discreto no canto inferior do VS Code. Sempre visível mesmo quando o painel está fechado. Um clique foca o painel correspondente.</p>
+  </div>
+  <div class="frame">
+    <div style="margin-bottom: 16px;">
+      <div class="label" style="margin-bottom: 8px;">PROF</div>
+      <div class="statusbar">
+        <div class="item">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+          <span>main</span>
+        </div>
+        <div class="item">
+          <span style="width: 6px; height: 6px; border-radius: 50%; background: #fff;"></span>
+          <span>Aula ao vivo · 5 ativos</span>
+        </div>
+        <div class="item">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+          <span>1 pediu ajuda</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="label" style="margin-bottom: 8px;">ALUNO</div>
+      <div class="statusbar">
+        <div class="item">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+          <span>ana-costa/a3f2</span>
+        </div>
+        <div class="item">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>5/10 · @huntly</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+
+</body>
+</html>
