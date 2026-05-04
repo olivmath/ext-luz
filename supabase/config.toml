@@ -375,6 +375,12 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# Edge functions that authenticate via the GitHub bearer token directly
+# (validated by _shared/auth.ts → api.github.com/user). Supabase's default
+# JWT verification would reject these requests before our code runs.
+[functions.session-create]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327
