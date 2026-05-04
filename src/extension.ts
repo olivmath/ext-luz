@@ -93,10 +93,11 @@ export async function activate(
   // bar container already says "ext-luz" — VS Code joins them with " : "
   // so we keep the per-view title short to avoid `ext-luz: ext-luz vX`.
   const version = packageJsonOf(context.extension).version;
-  treeView.title = `v${version}`;
-  const syncAuthLabel = installAuthViewLabel(context, treeView);
+  const baseTitle = `v${version}`;
+  treeView.title = baseTitle;
+  const syncAuthLabel = installAuthViewLabel(context, treeView, baseTitle);
   // Initial classroom title; updated dynamically by refreshClassroomContext.
-  classroomView.title = `v${version}`;
+  classroomView.title = baseTitle;
   registerMockDiff(context);
 
   controller.resolveHandler = async (item) => {

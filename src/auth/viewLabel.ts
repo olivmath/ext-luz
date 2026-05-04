@@ -1,19 +1,16 @@
 import * as vscode from "vscode";
 import { getCurrentSession, onDidChangeSession } from "./session";
 
-type WithDescription = { description?: string };
+type ViewWithTitle = { title?: string };
 
 export function installAuthViewLabel(
   ctx: vscode.ExtensionContext,
-  view: WithDescription
+  view: ViewWithTitle,
+  baseTitle: string
 ): () => Promise<void> {
   const sync = async (): Promise<void> => {
     const s = await getCurrentSession();
-    if (s) {
-      view.description = `@${s.login}`;
-    } else {
-      delete view.description;
-    }
+    view.title = s ? `${baseTitle} · @${s.login}` : baseTitle;
   };
   ctx.subscriptions.push(
     onDidChangeSession((e) => {

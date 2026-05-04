@@ -1,6 +1,6 @@
 {
   "name": "ext-luz",
-  "version": "0.10.3",
+  "version": "0.10.4",
   "displayName": "ext-luz — Live Solidity TDD",
   "description": "Live Solidity TDD for VS Code. A Foundry-powered test runner built for instructors teaching test-driven smart contract development.",
   "icon": "img/luz-logo.png",
