@@ -3,6 +3,7 @@ import { apiCall } from "./api/client";
 import { installAuthContext } from "./auth/context";
 import { signIn, signOut } from "./auth/session";
 import { installStatusBar } from "./auth/statusbar";
+import { installAuthViewLabel } from "./auth/viewLabel";
 import { errorMessage } from "./errors";
 import { discoverWorkspace } from "./forge/discovery";
 import { runItem } from "./forge/runner";
@@ -92,6 +93,7 @@ export async function activate(
   // so we keep the per-view title short to avoid `ext-luz: ext-luz vX`.
   const version = packageJsonOf(context.extension).version;
   treeView.title = `v${version}`;
+  const syncAuthLabel = installAuthViewLabel(context, treeView);
   // Initial classroom title; updated dynamically by refreshClassroomContext.
   classroomView.title = `v${version}`;
   registerMockDiff(context);
@@ -116,6 +118,7 @@ export async function activate(
         const s = await signIn();
         await syncAuthContext();
         await syncStatusBar();
+        await syncAuthLabel();
         vscode.window.showInformationMessage(
           `ext-luz: signed in as @${s.login}`
         );
@@ -129,6 +132,7 @@ export async function activate(
       await signOut();
       await syncAuthContext();
       await syncStatusBar();
+      await syncAuthLabel();
       vscode.window.showInformationMessage("ext-luz: signed out");
     }),
     vscode.commands.registerCommand("ext-luz.dev.ping", async () => {
