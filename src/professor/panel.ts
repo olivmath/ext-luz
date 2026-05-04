@@ -9,7 +9,6 @@ import {
 import {
   active as activeClass,
   ProfClass,
-  recents as recentClasses,
   relativeTime,
 } from "./profClass";
 
@@ -39,6 +38,14 @@ export class ProfessorTreeProvider
 
   setFilter(q: string): void {
     this.filterQuery = q.toLowerCase();
+    this._onDidChange.fire();
+  }
+
+  removeStudent(nick: string): void {
+    this.classroom = {
+      ...this.classroom,
+      students: this.classroom.students.filter((s) => s.nick !== nick),
+    };
     this._onDidChange.fire();
   }
 
@@ -76,25 +83,24 @@ export class ProfessorTreeProvider
   private rootNodes(): Node[] {
     const cls = activeClass();
     if (!cls) {
-      // No active class — when used by classroomTree this should never run
-      // because the view itself is hidden. Kept defensive.
-      const recents = recentClasses();
-      if (recents.length === 0) return [];
-      const recentsHeader: Node = {
-        kind: "header",
-        label: "Recent",
-        description: "",
-      };
-      return [recentsHeader, ...recents.map((c) => ({ kind: "recent", cls: c } as Node))];
+      // No active class — the classroomTree view is hidden via the
+      // `when` clause, so the user sees the testTree welcome
+      // (Create class / Join with link) instead. We intentionally
+      // do not show "Recents" here because mixing recents into the
+      // classroom panel before any class is active would skip the
+      // explicit welcome screen.
+      return [];
     }
     const active = this.classroom.students.filter(
       (s) => s.status !== "joined"
     ).length;
     const total = this.classroom.students.length;
-    // Tela 4 — header with name + ID + active count + live indicator
+    // Tela 4 — header with name + ID + active count + live indicator.
+    // Codicon `$(...)` is not rendered in TreeItem label (TreeView API
+    // limitation), so we use `iconPath: ThemeIcon` in headerItem instead.
     const header: Node = {
       kind: "header",
-      label: `$(circle-large-filled) ${cls.title}`,
+      label: cls.title,
       description: `#${cls.classId} · ${active}/${total} active · live`,
     };
 
@@ -167,22 +173,24 @@ export class ProfessorTreeProvider
       label,
       vscode.TreeItemCollapsibleState.None
     );
-    // Unique id per render to avoid stale collisions when switching states
     item.id = `header:${label}`;
     item.description = description;
+    item.iconPath = new vscode.ThemeIcon(
+      "broadcast",
+      new vscode.ThemeColor("charts.red")
+    );
     item.contextValue = "header";
     return item;
   }
 
   private filterItem(query: string): vscode.TreeItem {
-    const label = query
-      ? `$(filter-filled) Filter: "${query}"`
-      : "$(filter) Filter students…";
+    const label = query ? `Filter: "${query}"` : "Filter students…";
     const item = new vscode.TreeItem(
       label,
       vscode.TreeItemCollapsibleState.None
     );
     item.id = "filter";
+    item.iconPath = new vscode.ThemeIcon(query ? "filter-filled" : "filter");
     item.contextValue = "filter";
     item.command = {
       command: "ext-luz.classroom.setFilter",
@@ -249,20 +257,21 @@ export class ProfessorTreeProvider
 }
 
 function describeStudent(s: MockStudent): string {
-  const parts: string[] = [statusLabel(s.status)];
-  if (s.passed !== undefined && s.total !== undefined) {
-    parts.push(`${s.passed}/${s.total}`);
-  }
-  if (s.score !== undefined) {
-    parts.push(scoreBadge(s.score));
-  }
-  return parts.join("  ·  ");
+  // TreeView descriptions are single-line greyed text in a proportional
+  // font — true tabular alignment is a webview job (tracked for v0.8+).
+  // For now we pad to a soft target so adjacent rows mostly line up.
+  const status = padRight(statusLabel(s.status), 16);
+  const tests =
+    s.passed !== undefined && s.total !== undefined
+      ? padRight(`${s.passed}/${s.total}`, 6)
+      : padRight("—", 6);
+  const score = s.score !== undefined ? `${s.score}/10` : "";
+  return `${status}${tests}${score}`;
 }
 
-function scoreBadge(score: number): string {
-  if (score >= 8) return `🟢 ${score}/10`;
-  if (score >= 4) return `🟡 ${score}/10`;
-  return `🔴 ${score}/10`;
+function padRight(text: string, target: number): string {
+  if (text.length >= target) return text + " ";
+  return text + " ".repeat(target - text.length);
 }
 
 function buildStudentTooltip(s: MockStudent): vscode.MarkdownString {

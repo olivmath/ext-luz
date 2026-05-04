@@ -12,7 +12,7 @@
     }
   ],
   "publisher": "olivmath",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "license": "MIT",
   "homepage": "https://github.com/olivmath/ext-luz",
   "repository": {
@@ -72,7 +72,8 @@
     "onCommand:ext-luz.createClass",
     "onCommand:ext-luz.copyJoinUrl",
     "onCommand:ext-luz.endClass",
-    "onCommand:ext-luz.openClass"
+    "onCommand:ext-luz.openClass",
+    "onCommand:ext-luz.classroom.removeStudent"
   ],
   "contributes": {
     "viewsContainers": {
@@ -165,6 +166,11 @@
         "command": "ext-luz.classroom.setFilter",
         "title": "ext-luz: Filter students",
         "icon": "$(filter)"
+      },
+      {
+        "command": "ext-luz.classroom.removeStudent",
+        "title": "ext-luz: Remove student from class",
+        "icon": "$(trash)"
       }
     ],
     "menus": {
@@ -225,6 +231,11 @@
           "command": "ext-luz.runTest",
           "when": "view == ext-luz.testTree",
           "group": "inline"
+        },
+        {
+          "command": "ext-luz.classroom.removeStudent",
+          "when": "view == ext-luz.classroomTree && viewItem =~ /^student/",
+          "group": "inline"
         }
       ],
       "commandPalette": [
@@ -234,6 +245,10 @@
         },
         {
           "command": "ext-luz.openClass",
+          "when": "false"
+        },
+        {
+          "command": "ext-luz.classroom.removeStudent",
           "when": "false"
         }
       ]

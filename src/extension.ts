@@ -31,6 +31,11 @@ export async function activate(
   session.init(context);
   attention.init(context);
   profClass.init(context);
+  // A persisted active class from a previous session would otherwise
+  // drop the user into the classroom view on cold open — we want them
+  // to land on the welcome (Create class / Join with link) every time
+  // and explicitly opt back in via Recents (or Create class).
+  await profClass.setActive(undefined);
   profStatus.init(context);
 
   controller = vscode.tests.createTestController("ext-luz", "Foundry");
@@ -135,6 +140,30 @@ export async function activate(
       professorProvider?.refresh();
     }),
     vscode.commands.registerCommand(
+      "ext-luz.classroom.removeStudent",
+      async (node?: { student?: { nick?: string; displayName?: string } }) => {
+        const nick = node?.student?.nick;
+        const displayName = node?.student?.displayName ?? nick;
+        if (!nick) {
+          vscode.window.showWarningMessage(
+            "ext-luz: no student selected."
+          );
+          return;
+        }
+        const choice = await vscode.window.showWarningMessage(
+          `Remove @${displayName} from the class?`,
+          { modal: false },
+          "Remove",
+          "Cancel"
+        );
+        if (choice !== "Remove") return;
+        professorProvider?.removeStudent(nick);
+        vscode.window.showInformationMessage(
+          `ext-luz: @${displayName} removed.`
+        );
+      }
+    ),
+    vscode.commands.registerCommand(
       "ext-luz.openStudentDiff",
       (nick: string, filePath: string) => openStudentDiff(nick, filePath)
     ),
@@ -157,12 +186,21 @@ export async function activate(
       const cls = await createClassFlow();
       await refreshClassroomContext();
       if (cls) {
-        // Open the classroom panel right after creation so the prof
-        // lands on the live class view waiting for students to join.
+        // Reveal the classroom view. Two-step:
+        //   1. Open the ext-luz container so the panel becomes visible.
+        //   2. After a small delay, focus the classroom view (the `when`
+        //      clause needs a tick to re-evaluate after setContext).
         await vscode.commands.executeCommand(
           "workbench.view.extension.ext-luz"
         );
-        await vscode.commands.executeCommand("ext-luz.classroomTree.focus");
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        try {
+          await vscode.commands.executeCommand(
+            "ext-luz.classroomTree.focus"
+          );
+        } catch (err) {
+          log.warn(`could not focus classroomTree: ${err}`);
+        }
       }
     }),
     vscode.commands.registerCommand("ext-luz.copyJoinUrl", async () => {

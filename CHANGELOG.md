@@ -5,6 +5,23 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] — 2026-05-04
+
+### Added
+- **Remove student** action — inline trash icon on each student row in the classroom panel, with a confirmation prompt. Mock-only for now (filters local state); v0.7+ will issue a backend kick.
+
+### Fixed
+- Cold open no longer drops the prof straight into the classroom mock. The previously persisted active class is cleared on activation, so every fresh window lands on the welcome (Create class / Join with link). The user has to opt back in via Create class or Recents (when Recents lands later).
+- After Create class succeeds, the classroom panel now actually opens. The `setContext` → `view.focus` race was fixed by waiting one tick (~150 ms) for VS Code to re-evaluate the `when` clause before issuing `ext-luz.classroomTree.focus`.
+- Header and Filter rows in the classroom now render with proper codicons (`broadcast` red dot + `filter`/`filter-filled`) via `iconPath: ThemeIcon`. Previously they showed the literal `$(name)` text because `$()` syntax doesn't expand in TreeItem labels.
+
+### Changed
+- Dropped the colored emoji score badges (🟢/🟡/🔴) from the student description — emojis broke alignment and the user prefers no-emoji UI. Score is now shown as plain `N/10`. Real color-coded badges need a webview migration (tracked for v0.8+).
+- Student description is padded to soft column widths so adjacent rows mostly line up: `<status>` (16ch) · `<passed>/<total>` (6ch) · `<score>/10`.
+
+### Removed
+- Recent classes were rendered in the classroom tree when no class was active — that bypassed the welcome screen. Removed for v0.7.0; recents will come back as a webview-rendered list in the welcome surface (v0.8+).
+
 ## [0.6.1] — 2026-05-04
 
 ### Removed
