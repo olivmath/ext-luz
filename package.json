@@ -12,7 +12,7 @@
     }
   ],
   "publisher": "olivmath",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "license": "MIT",
   "homepage": "https://github.com/olivmath/ext-luz",
   "repository": {
@@ -67,7 +67,13 @@
     "onCommand:ext-luz.requestAttention",
     "onCommand:ext-luz.leaveSession",
     "onCommand:ext-luz.classroom.refresh",
-    "onCommand:ext-luz.toggleMode"
+    "onCommand:ext-luz.classroom.focus",
+    "onCommand:ext-luz.classroom.setFilter",
+    "onCommand:ext-luz.toggleMode",
+    "onCommand:ext-luz.createClass",
+    "onCommand:ext-luz.copyJoinUrl",
+    "onCommand:ext-luz.endClass",
+    "onCommand:ext-luz.openClass"
   ],
   "contributes": {
     "viewsContainers": {
@@ -137,6 +143,34 @@
         "command": "ext-luz.toggleMode",
         "title": "ext-luz: Toggle mode (student ↔ professor)",
         "icon": "$(arrow-swap)"
+      },
+      {
+        "command": "ext-luz.createClass",
+        "title": "ext-luz: Criar aula",
+        "icon": "$(add)"
+      },
+      {
+        "command": "ext-luz.copyJoinUrl",
+        "title": "ext-luz: Copiar link da aula",
+        "icon": "$(link)"
+      },
+      {
+        "command": "ext-luz.endClass",
+        "title": "ext-luz: Encerrar aula",
+        "icon": "$(stop-circle)"
+      },
+      {
+        "command": "ext-luz.openClass",
+        "title": "ext-luz: Abrir aula recente"
+      },
+      {
+        "command": "ext-luz.classroom.focus",
+        "title": "ext-luz: Focar painel da turma"
+      },
+      {
+        "command": "ext-luz.classroom.setFilter",
+        "title": "ext-luz: Filtrar alunos",
+        "icon": "$(filter)"
       }
     ],
     "menus": {
@@ -162,14 +196,34 @@
           "group": "navigation@9"
         },
         {
-          "command": "ext-luz.classroom.refresh",
+          "command": "ext-luz.createClass",
           "when": "view == ext-luz.classroomTree",
           "group": "navigation@1"
         },
         {
+          "command": "ext-luz.copyJoinUrl",
+          "when": "view == ext-luz.classroomTree",
+          "group": "navigation@2"
+        },
+        {
+          "command": "ext-luz.classroom.setFilter",
+          "when": "view == ext-luz.classroomTree",
+          "group": "navigation@3"
+        },
+        {
+          "command": "ext-luz.endClass",
+          "when": "view == ext-luz.classroomTree",
+          "group": "navigation@4"
+        },
+        {
+          "command": "ext-luz.classroom.refresh",
+          "when": "view == ext-luz.classroomTree",
+          "group": "navigation@5"
+        },
+        {
           "command": "ext-luz.toggleMode",
           "when": "view == ext-luz.classroomTree || view == ext-luz.testTree",
-          "group": "navigation@8"
+          "group": "navigation@9"
         }
       ],
       "view/item/context": [
@@ -183,6 +237,10 @@
         {
           "command": "ext-luz.openStudentDiff",
           "when": "false"
+        },
+        {
+          "command": "ext-luz.openClass",
+          "when": "false"
         }
       ]
     },
@@ -190,6 +248,10 @@
       {
         "view": "ext-luz.testTree",
         "contents": "No active class session.\n\n[$(person-add) Join a class session](command:ext-luz.joinSession)\n\n---\n\nTeaching instead of taking the class?\n\n[$(mortar-board) Switch to professor mode](command:ext-luz.toggleMode)"
+      },
+      {
+        "view": "ext-luz.classroomTree",
+        "contents": "**Aulas ao vivo**\n\nNenhuma aula em andamento.\n\n[$(add) Criar aula](command:ext-luz.createClass)\n\n[$(person-add) Entrar com link](command:ext-luz.joinSession)\n\n---\n\n[$(mortar-board) Voltar para o modo aluno](command:ext-luz.toggleMode)"
       }
     ],
     "configuration": {

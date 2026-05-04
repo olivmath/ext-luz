@@ -2,8 +2,15 @@ import * as vscode from "vscode";
 import { discoverWorkspace } from "./forge/discovery";
 import { runItem } from "./forge/runner";
 import * as log from "./log";
+import {
+  copyJoinUrl,
+  createClassFlow,
+  endClass,
+} from "./professor/createClass";
 import { openStudentDiff, registerMockDiff } from "./professor/diff";
 import { ProfessorTreeProvider } from "./professor/panel";
+import * as profClass from "./professor/profClass";
+import * as profStatus from "./professor/statusBar";
 import * as session from "./session";
 import * as attention from "./student/attention";
 import { cloneRepo, sessionsDir } from "./student/clone";
@@ -23,6 +30,8 @@ export async function activate(
 
   session.init(context);
   attention.init(context);
+  profClass.init(context);
+  profStatus.init(context);
 
   controller = vscode.tests.createTestController("ext-luz", "Foundry");
   context.subscriptions.push(controller);
@@ -128,6 +137,61 @@ export async function activate(
     vscode.commands.registerCommand(
       "ext-luz.openStudentDiff",
       (nick: string, filePath: string) => openStudentDiff(nick, filePath)
+    ),
+    vscode.commands.registerCommand("ext-luz.classroom.focus", async () => {
+      await vscode.commands.executeCommand(
+        "workbench.view.extension.ext-luz"
+      );
+    }),
+    vscode.commands.registerCommand("ext-luz.classroom.setFilter", async () => {
+      const q = await vscode.window.showInputBox({
+        title: "ext-luz — filtrar alunos",
+        prompt: "Texto livre (busca em nick, display name, status)",
+        value: "",
+        ignoreFocusOut: true,
+      });
+      if (q === undefined) return;
+      professorProvider?.setFilter(q);
+    }),
+    vscode.commands.registerCommand("ext-luz.createClass", async () => {
+      await createClassFlow();
+      professorProvider?.refresh();
+      profStatus.refresh();
+    }),
+    vscode.commands.registerCommand("ext-luz.copyJoinUrl", async () => {
+      const cls = profClass.active();
+      if (!cls) {
+        vscode.window.showInformationMessage(
+          "ext-luz: sem aula ativa pra copiar link."
+        );
+        return;
+      }
+      await copyJoinUrl(cls);
+    }),
+    vscode.commands.registerCommand("ext-luz.endClass", async () => {
+      const cls = profClass.active();
+      if (!cls) return;
+      await endClass(cls);
+      professorProvider?.refresh();
+      profStatus.refresh();
+    }),
+    vscode.commands.registerCommand(
+      "ext-luz.openClass",
+      async (classId: string) => {
+        const cls = profClass.recents().find((c) => c.classId === classId);
+        if (!cls) {
+          vscode.window.showWarningMessage(
+            `ext-luz: aula #${classId} não está nas recentes.`
+          );
+          return;
+        }
+        await profClass.setActive({ ...cls, createdAt: Date.now() });
+        professorProvider?.refresh();
+        profStatus.refresh();
+        vscode.window.showInformationMessage(
+          `ext-luz: aula #${classId} reaberta.`
+        );
+      }
     ),
     vscode.commands.registerCommand("ext-luz.toggleMode", async () => {
       const cfg = vscode.workspace.getConfiguration("ext-luz");

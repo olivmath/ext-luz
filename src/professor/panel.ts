@@ -4,16 +4,22 @@ import {
   MockClassroom,
   MockStudent,
   statusLabel,
+  SubmittedFile,
 } from "./mockData";
+import { active as activeClass } from "./profClass";
 
 type Node =
+  | { kind: "header"; label: string; description: string }
+  | { kind: "filter"; query: string }
   | { kind: "student"; student: MockStudent }
-  | { kind: "file"; nick: string; filePath: string };
+  | { kind: "branch"; nick: string; branchName: string; commits: number; sha: string }
+  | { kind: "file"; nick: string; file: SubmittedFile };
 
 export class ProfessorTreeProvider
   implements vscode.TreeDataProvider<Node>
 {
   private classroom: MockClassroom = generateMockClassroom();
+  private filterQuery: string = "";
   private readonly _onDidChange = new vscode.EventEmitter<
     Node | undefined | void
   >();
@@ -25,44 +31,132 @@ export class ProfessorTreeProvider
     this._onDidChange.fire();
   }
 
+  setFilter(q: string): void {
+    this.filterQuery = q.toLowerCase();
+    this._onDidChange.fire();
+  }
+
   current(): MockClassroom {
     return this.classroom;
   }
 
   getTreeItem(node: Node): vscode.TreeItem {
-    if (node.kind === "student") {
-      return this.studentItem(node.student);
+    switch (node.kind) {
+      case "header":
+        return this.headerItem(node.label, node.description);
+      case "filter":
+        return this.filterItem(node.query);
+      case "student":
+        return this.studentItem(node.student);
+      case "branch":
+        return this.branchItem(node);
+      case "file":
+        return this.fileItem(node.nick, node.file);
     }
-    return this.fileItem(node.nick, node.filePath);
   }
 
   getChildren(node?: Node): Node[] {
     if (!node) {
-      // Sort: attention-requested first, submitted next, then by lastEventAt desc
-      const sorted = this.classroom.students.slice().sort((a, b) => {
-        const rank = (s: MockStudent): number => {
-          if (s.status === "attention-requested") return 0;
-          if (s.status === "submitted") return 1;
-          if (s.status === "tests-running") return 2;
-          if (s.status === "typing") return 3;
-          return 4;
-        };
-        const ra = rank(a);
-        const rb = rank(b);
-        if (ra !== rb) return ra - rb;
-        return b.lastEventAt - a.lastEventAt;
-      });
-      return sorted.map((student) => ({ kind: "student", student }));
+      return this.rootNodes();
     }
     if (node.kind === "student") {
-      const files = node.student.submittedFiles ?? [];
-      return files.map((filePath) => ({
-        kind: "file",
-        nick: node.student.nick,
-        filePath,
-      }));
+      return this.studentChildren(node.student);
     }
     return [];
+  }
+
+  private rootNodes(): Node[] {
+    const cls = activeClass();
+    if (!cls) {
+      // Empty tree → viewsWelcome (Tela 1) shows.
+      return [];
+    }
+    const active = this.classroom.students.filter(
+      (s) => s.status !== "joined"
+    ).length;
+    const total = this.classroom.students.length;
+    const header: Node = {
+      kind: "header",
+      label: `$(broadcast) ${cls.title}`,
+      description: `#${cls.classId} · ${active}/${total} ativos`,
+    };
+
+    const filter: Node = {
+      kind: "filter",
+      query: this.filterQuery,
+    };
+
+    const sorted = this.classroom.students
+      .slice()
+      .filter((s) => this.matchesFilter(s))
+      .sort(byUrgency);
+
+    const studentNodes: Node[] = sorted.map((student) => ({
+      kind: "student",
+      student,
+    }));
+
+    return [header, filter, ...studentNodes];
+  }
+
+  private studentChildren(student: MockStudent): Node[] {
+    if (student.status !== "submitted") return [];
+    const out: Node[] = [];
+    if (student.branchName && student.shortSha && student.commitCount) {
+      out.push({
+        kind: "branch",
+        nick: student.nick,
+        branchName: student.branchName,
+        commits: student.commitCount,
+        sha: student.shortSha,
+      });
+    }
+    for (const file of student.submittedFiles ?? []) {
+      out.push({ kind: "file", nick: student.nick, file });
+    }
+    return out;
+  }
+
+  private matchesFilter(s: MockStudent): boolean {
+    if (!this.filterQuery) return true;
+    const q = this.filterQuery;
+    return (
+      s.nick.toLowerCase().includes(q) ||
+      s.displayName.toLowerCase().includes(q) ||
+      statusLabel(s.status).toLowerCase().includes(q)
+    );
+  }
+
+  private headerItem(label: string, description: string): vscode.TreeItem {
+    const item = new vscode.TreeItem(
+      label,
+      vscode.TreeItemCollapsibleState.None
+    );
+    item.id = "header";
+    item.description = description;
+    item.contextValue = "header";
+    item.tooltip = "Aula ao vivo";
+    return item;
+  }
+
+  private filterItem(query: string): vscode.TreeItem {
+    const label = query
+      ? `$(filter-filled) Filtro: "${query}"`
+      : "$(filter) Filtrar alunos…";
+    const item = new vscode.TreeItem(
+      label,
+      vscode.TreeItemCollapsibleState.None
+    );
+    item.id = "filter";
+    item.contextValue = "filter";
+    item.command = {
+      command: "ext-luz.classroom.setFilter",
+      title: "Filter",
+    };
+    if (query) {
+      item.description = "(click pra alterar)";
+    }
+    return item;
   }
 
   private studentItem(student: MockStudent): vscode.TreeItem {
@@ -84,22 +178,36 @@ export class ProfessorTreeProvider
           : "student";
     item.iconPath = vscode.Uri.parse(student.avatarUrl);
     item.description = describeStudent(student);
-    item.tooltip = buildTooltip(student);
+    item.tooltip = buildStudentTooltip(student);
     return item;
   }
 
-  private fileItem(nick: string, filePath: string): vscode.TreeItem {
+  private branchItem(node: Extract<Node, { kind: "branch" }>): vscode.TreeItem {
     const item = new vscode.TreeItem(
-      filePath,
+      node.branchName,
       vscode.TreeItemCollapsibleState.None
     );
-    item.id = `file:${nick}:${filePath}`;
-    item.iconPath = new vscode.ThemeIcon("git-compare");
+    item.id = `branch:${node.nick}`;
+    item.iconPath = new vscode.ThemeIcon("git-branch");
+    item.description = `${node.commits} commit${node.commits === 1 ? "" : "s"} · ${node.sha}`;
+    item.tooltip = `branch: ${node.branchName}\ncommits: ${node.commits}\nlast sha: ${node.sha}`;
+    item.contextValue = "branch";
+    return item;
+  }
+
+  private fileItem(nick: string, file: SubmittedFile): vscode.TreeItem {
+    const item = new vscode.TreeItem(
+      file.path,
+      vscode.TreeItemCollapsibleState.None
+    );
+    item.id = `file:${nick}:${file.path}`;
+    item.iconPath = new vscode.ThemeIcon(iconForMarker(file.marker));
+    item.description = `+${file.added} −${file.removed}  ${file.marker}`;
     item.contextValue = "submittedFile";
     item.command = {
       command: "ext-luz.openStudentDiff",
       title: "Open diff",
-      arguments: [nick, filePath],
+      arguments: [nick, file.path],
     };
     return item;
   }
@@ -111,12 +219,18 @@ function describeStudent(s: MockStudent): string {
     parts.push(`${s.passed}/${s.total}`);
   }
   if (s.score !== undefined) {
-    parts.push(`${s.score}/10`);
+    parts.push(scoreBadge(s.score));
   }
   return parts.join("  ·  ");
 }
 
-function buildTooltip(s: MockStudent): vscode.MarkdownString {
+function scoreBadge(score: number): string {
+  if (score >= 8) return `🟢 ${score}/10`;
+  if (score >= 4) return `🟡 ${score}/10`;
+  return `🔴 ${score}/10`;
+}
+
+function buildStudentTooltip(s: MockStudent): vscode.MarkdownString {
   const md = new vscode.MarkdownString();
   md.isTrusted = true;
   md.supportHtml = true;
@@ -128,7 +242,37 @@ function buildTooltip(s: MockStudent): vscode.MarkdownString {
   if (s.score !== undefined) {
     md.appendMarkdown(`Score: ${s.score}/10\n\n`);
   }
+  if (s.branchName && s.shortSha) {
+    md.appendMarkdown(`Branch: \`${s.branchName}\`\n\n`);
+    md.appendMarkdown(`Last commit: \`${s.shortSha}\`\n\n`);
+  }
   const ago = Math.max(0, Math.floor((Date.now() - s.lastEventAt) / 1000));
   md.appendMarkdown(`Last activity: ${ago}s ago\n`);
   return md;
+}
+
+function byUrgency(a: MockStudent, b: MockStudent): number {
+  const rank = (s: MockStudent): number => {
+    if (s.status === "attention-requested") return 0;
+    if (s.status === "submitted") return 1;
+    if (s.status === "tests-running") return 2;
+    if (s.status === "typing") return 3;
+    return 4;
+  };
+  const ra = rank(a);
+  const rb = rank(b);
+  if (ra !== rb) return ra - rb;
+  return b.lastEventAt - a.lastEventAt;
+}
+
+function iconForMarker(marker: SubmittedFile["marker"]): string {
+  switch (marker) {
+    case "A":
+      return "diff-added";
+    case "D":
+      return "diff-removed";
+    case "M":
+    default:
+      return "diff-modified";
+  }
 }

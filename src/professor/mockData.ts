@@ -15,6 +15,13 @@ export type StudentStatusKind =
   | "attention-requested"
   | "submitted";
 
+export interface SubmittedFile {
+  path: string;
+  added: number;
+  removed: number;
+  marker: "M" | "A" | "D";
+}
+
 export interface MockStudent {
   nick: string;
   displayName: string;
@@ -24,7 +31,11 @@ export interface MockStudent {
   total?: number;
   score?: number;
   lastEventAt: number;
-  submittedFiles?: string[];
+  // Submission metadata (only populated when status === "submitted")
+  branchName?: string;
+  commitCount?: number;
+  shortSha?: string;
+  submittedFiles?: SubmittedFile[];
 }
 
 export interface MockClassroom {
@@ -77,10 +88,26 @@ function pickStatus(): StudentStatusKind {
   return weighted[Math.floor(Math.random() * weighted.length)];
 }
 
-function pickFiles(): string[] {
+function pickFiles(): SubmittedFile[] {
   const count = 1 + Math.floor(Math.random() * 3);
   const shuffled = SUBMITTABLE_FILES.slice().sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, count);
+  return shuffled.slice(0, count).map((path) => {
+    const markerRoll = Math.random();
+    const marker: SubmittedFile["marker"] =
+      markerRoll < 0.7 ? "M" : markerRoll < 0.9 ? "A" : "D";
+    return {
+      path,
+      added: marker === "D" ? 0 : 1 + Math.floor(Math.random() * 30),
+      removed: marker === "A" ? 0 : Math.floor(Math.random() * 15),
+      marker,
+    };
+  });
+}
+
+function generateShortSha(): string {
+  return Math.floor(Math.random() * 0xfffffff)
+    .toString(16)
+    .padStart(7, "0");
 }
 
 export function generateMockClassroom(seed = Date.now()): MockClassroom {
@@ -92,7 +119,14 @@ export function generateMockClassroom(seed = Date.now()): MockClassroom {
     const score = hasResults && passed !== undefined
       ? Number(((passed / total) * 10).toFixed(1))
       : undefined;
-    const submittedFiles = status === "submitted" ? pickFiles() : undefined;
+    const isSubmission = status === "submitted";
+    const submittedFiles = isSubmission ? pickFiles() : undefined;
+    const branchName = isSubmission
+      ? `${nick}/${(seed.toString(16) + nick).slice(-4)}`
+      : undefined;
+    const commitCount = isSubmission ? 1 + Math.floor(Math.random() * 8) : undefined;
+    const shortSha = isSubmission ? generateShortSha() : undefined;
+
     return {
       nick,
       displayName: nick,
@@ -102,6 +136,9 @@ export function generateMockClassroom(seed = Date.now()): MockClassroom {
       total: hasResults ? total : undefined,
       score,
       lastEventAt: seed - Math.floor(Math.random() * 120_000),
+      branchName,
+      commitCount,
+      shortSha,
       submittedFiles,
     };
   });
