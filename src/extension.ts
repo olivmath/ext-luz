@@ -103,7 +103,8 @@ export async function activate(
       "ext-luz.runTest",
       async (node?: TreeNode) => {
         if (!controller) return;
-        const target = node?.testItem;
+        const target =
+          node && "testItem" in node ? node.testItem : undefined;
         if (!target) {
           vscode.window.showWarningMessage(
             "ext-luz: no test selected to run."

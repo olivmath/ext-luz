@@ -5,6 +5,23 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] — 2026-05-04
+
+### Added — Student dashboard (Tela 10, minimal)
+
+The session-active state finally has its own UI inside the ext-luz panel. Joining a class (real or mock) now shows the student dashboard rather than leaving the welcome view stuck.
+
+- **Session header** at the top of the tree: `Session #<id>` (or "Mock session") with a green broadcast icon, repo URL as the description, full session metadata in the tooltip.
+- **Score row** below it: `X/Y passing` (or "No tests run yet") with a status icon — green check when 100%, red X when 0%, amber when partial — and a `XX%` description. Counts come from the live `TestStatusTracker`.
+- **Empty state** node when no Foundry tests are present in the workspace (e.g., the mock session that maps to the user's current folder): `No tests in this workspace · open a foundry.toml folder`.
+- **Tests render below the dashboard** (real test items from the `TestController`) when the workspace does have a `foundry.toml`.
+
+### Fixed
+- **Welcome view no longer leaks into the session.** Added `when: !ext-luz.sessionActive` to the welcome contents — Create class / Join with link buttons disappear the moment a session is active. Without this, joining a session via the `test` shortcut left the user staring at the welcome buttons because the test tree was empty.
+
+### Notes
+- The dashboard is still TreeView-based — no progress bar, no integrated Submit / Pedir atenção buttons in the body. Submit / Leave stay in the title bar; Pedir atenção stays in the status bar. The polished webview version with the score-block / progress-bar / inline-buttons layout from the Tela 10 mockup ships once the rest of the dashboard wiring is settled.
+
 ## [0.8.5] — 2026-05-04
 
 ### Changed

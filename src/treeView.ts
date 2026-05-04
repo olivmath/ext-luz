@@ -1,14 +1,38 @@
 import * as vscode from "vscode";
-import { decodeId } from "./tree";
+import { current as currentSession, Session } from "./session";
 import { TestStatus, TestStatusTracker } from "./testStatus";
+import { decodeId } from "./tree";
 
-export interface TreeNode {
+export type TestKind = "folder" | "path" | "contract" | "test";
+
+export interface TestNode {
   id: string;
   label: string;
-  kind: "folder" | "path" | "contract" | "test";
+  kind: TestKind;
   testItem: vscode.TestItem;
   children: () => vscode.TestItemCollection;
 }
+
+interface SessionHeaderNode {
+  kind: "session-header";
+  session: Session;
+}
+
+interface ScoreNode {
+  kind: "score";
+  passed: number;
+  total: number;
+}
+
+interface EmptyTestsNode {
+  kind: "empty-tests";
+}
+
+export type TreeNode =
+  | TestNode
+  | SessionHeaderNode
+  | ScoreNode
+  | EmptyTestsNode;
 
 export class FoundryTreeProvider
   implements vscode.TreeDataProvider<TreeNode>
@@ -35,42 +59,53 @@ export class FoundryTreeProvider
   }
 
   getTreeItem(node: TreeNode): vscode.TreeItem {
+    if (node.kind === "session-header") {
+      return this.sessionHeaderItem(node.session);
+    }
+    if (node.kind === "score") {
+      return this.scoreItem(node.passed, node.total);
+    }
+    if (node.kind === "empty-tests") {
+      return this.emptyTestsItem();
+    }
+
+    const testNode = node;
     const collapsibleState =
-      node.kind === "test"
+      testNode.kind === "test"
         ? vscode.TreeItemCollapsibleState.None
-        : node.kind === "folder"
+        : testNode.kind === "folder"
           ? vscode.TreeItemCollapsibleState.Expanded
           : vscode.TreeItemCollapsibleState.Collapsed;
 
-    const treeItem = new vscode.TreeItem(node.label, collapsibleState);
-    treeItem.id = node.id;
-    treeItem.contextValue = node.kind;
+    const treeItem = new vscode.TreeItem(testNode.label, collapsibleState);
+    treeItem.id = testNode.id;
+    treeItem.contextValue = testNode.kind;
 
-    if (node.kind === "path" && node.testItem.description) {
-      treeItem.description = String(node.testItem.description);
+    if (testNode.kind === "path" && testNode.testItem.description) {
+      treeItem.description = String(testNode.testItem.description);
     }
 
     const status =
-      node.kind === "test"
-        ? this.tracker.get(node.id)
-        : this.tracker.aggregate(node.testItem);
-    treeItem.iconPath = iconForNode(node.kind, status);
+      testNode.kind === "test"
+        ? this.tracker.get(testNode.id)
+        : this.tracker.aggregate(testNode.testItem);
+    treeItem.iconPath = iconForNode(testNode.kind, status);
 
-    if (node.kind === "test" && node.testItem.uri) {
-      const range = node.testItem.range;
+    if (testNode.kind === "test" && testNode.testItem.uri) {
+      const range = testNode.testItem.range;
       const args: unknown[] = range
-        ? [node.testItem.uri, { selection: range }]
-        : [node.testItem.uri];
+        ? [testNode.testItem.uri, { selection: range }]
+        : [testNode.testItem.uri];
       treeItem.command = {
         command: "vscode.open",
         title: "Open",
         arguments: args,
       };
-    } else if (node.kind === "path" && node.testItem.uri) {
+    } else if (testNode.kind === "path" && testNode.testItem.uri) {
       treeItem.command = {
         command: "vscode.open",
         title: "Open",
-        arguments: [node.testItem.uri],
+        arguments: [testNode.testItem.uri],
       };
     }
 
@@ -78,12 +113,129 @@ export class FoundryTreeProvider
   }
 
   getChildren(node?: TreeNode): TreeNode[] {
-    const collection = node ? node.children() : this.controller.items;
-    return collectionToNodes(collection);
+    if (node) {
+      // Only TestNodes have children; session header / score / empty are leaves.
+      if (
+        node.kind === "session-header" ||
+        node.kind === "score" ||
+        node.kind === "empty-tests"
+      ) {
+        return [];
+      }
+      return collectionToNodes(node.children());
+    }
+
+    // Root level — inject student-session nodes when a session is active.
+    const session = currentSession();
+    const testNodes = collectionToNodes(this.controller.items);
+
+    if (!session) return testNodes;
+
+    const counts = countLeafTests(this.controller.items, this.tracker);
+    const headerNodes: TreeNode[] = [
+      { kind: "session-header", session },
+      { kind: "score", passed: counts.passed, total: counts.total },
+    ];
+
+    if (testNodes.length === 0) {
+      headerNodes.push({ kind: "empty-tests" });
+      return headerNodes;
+    }
+
+    return [...headerNodes, ...testNodes];
+  }
+
+  private sessionHeaderItem(s: Session): vscode.TreeItem {
+    const item = new vscode.TreeItem(
+      s.repoUrl === "test://mock"
+        ? "Mock session"
+        : `Session #${s.sessionId}`,
+      vscode.TreeItemCollapsibleState.None
+    );
+    item.id = `session-header:${s.sessionId}`;
+    item.description =
+      s.repoUrl === "test://mock"
+        ? "demo · no real repo"
+        : s.repoUrl;
+    item.iconPath = new vscode.ThemeIcon(
+      "broadcast",
+      new vscode.ThemeColor("charts.green")
+    );
+    item.tooltip = `Session: ${s.sessionId}\nRepo: ${s.repoUrl}\nBranch: ${s.branchName}\nClone: ${s.clonePath}`;
+    item.contextValue = "session-header";
+    return item;
+  }
+
+  private scoreItem(passed: number, total: number): vscode.TreeItem {
+    const label =
+      total === 0
+        ? "No tests run yet"
+        : `${passed}/${total} passing`;
+    const item = new vscode.TreeItem(
+      label,
+      vscode.TreeItemCollapsibleState.None
+    );
+    item.id = "score";
+    item.contextValue = "score";
+    item.iconPath = scoreIcon(passed, total);
+    if (total > 0) {
+      const pct = Math.round((passed / total) * 100);
+      item.description = `${pct}%`;
+    }
+    return item;
+  }
+
+  private emptyTestsItem(): vscode.TreeItem {
+    const item = new vscode.TreeItem(
+      "No tests in this workspace",
+      vscode.TreeItemCollapsibleState.None
+    );
+    item.id = "empty-tests";
+    item.iconPath = new vscode.ThemeIcon("info");
+    item.description = "open a foundry.toml folder";
+    item.contextValue = "empty";
+    return item;
   }
 }
 
-function nodeFromItem(item: vscode.TestItem): TreeNode {
+function countLeafTests(
+  collection: vscode.TestItemCollection,
+  tracker: TestStatusTracker
+): { passed: number; total: number } {
+  let passed = 0;
+  let total = 0;
+  collection.forEach((item) => {
+    if (item.id.startsWith("folder:") || item.id.startsWith("path:") || item.id.startsWith("contract:")) {
+      const sub = countLeafTests(item.children, tracker);
+      passed += sub.passed;
+      total += sub.total;
+    } else if (item.id.startsWith("test:")) {
+      total++;
+      if (tracker.get(item.id) === "passed") passed++;
+    }
+  });
+  return { passed, total };
+}
+
+function scoreIcon(passed: number, total: number): vscode.ThemeIcon {
+  if (total === 0) return new vscode.ThemeIcon("circle-large-outline");
+  if (passed === total)
+    return new vscode.ThemeIcon(
+      "pass-filled",
+      new vscode.ThemeColor("testing.iconPassed")
+    );
+  if (passed === 0)
+    return new vscode.ThemeIcon(
+      "error",
+      new vscode.ThemeColor("testing.iconFailed")
+    );
+  return new vscode.ThemeIcon(
+    "circle-large-filled",
+    new vscode.ThemeColor("testing.iconErrored")
+  );
+}
+
+function nodeFromItem(item: vscode.TestItem): TestNode {
   const kind = kindForItem(item);
   return {
     id: item.id,
@@ -94,7 +246,7 @@ function nodeFromItem(item: vscode.TestItem): TreeNode {
   };
 }
 
-function kindForItem(item: vscode.TestItem): TreeNode["kind"] {
+function kindForItem(item: vscode.TestItem): TestKind {
   if (item.id.startsWith("folder:")) return "folder";
   const decoded = decodeId(item.id);
   switch (decoded.kind) {
@@ -120,7 +272,7 @@ function collectionToNodes(
 }
 
 function iconForNode(
-  kind: TreeNode["kind"],
+  kind: TestKind,
   status: TestStatus
 ): vscode.ThemeIcon {
   // Status takes precedence whenever it isn't "idle".
@@ -130,7 +282,7 @@ function iconForNode(
   return new vscode.ThemeIcon(defaultIconId(kind));
 }
 
-function defaultIconId(kind: TreeNode["kind"]): string {
+function defaultIconId(kind: TestKind): string {
   switch (kind) {
     case "folder":
       return "folder";
