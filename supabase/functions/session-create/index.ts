@@ -1,21 +1,49 @@
-// Deno Edge Function (Supabase)
-// v0.6.0 stub — replaces with real handler in v0.7+
-
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
+import {
+  AuthError,
+  authErrorResponse,
+  requireGithubUser,
+} from "../_shared/auth.ts";
 
 serve(async (req) => {
-  const { method } = req;
-  // TODO(v0.7+): wire real session/event logic
-  return new Response(
-    JSON.stringify({
-      ok: true,
-      stub: "session-create",
-      method,
-      note: "v0.6.0 scaffold — no real handler yet",
-    }),
-    {
-      headers: { "content-type": "application/json" },
-      status: 501,
-    }
-  );
+  if (req.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: corsHeaders(),
+    });
+  }
+
+  try {
+    const user = await requireGithubUser(req);
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        login: user.login,
+        avatar_url: user.avatar_url,
+        github_id: user.id,
+        note: "auth-only smoke; real session creation lands in Fase 3",
+      }),
+      {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          ...corsHeaders(),
+        },
+      }
+    );
+  } catch (err) {
+    if (err instanceof AuthError) return authErrorResponse(err);
+    return new Response(JSON.stringify({ error: String(err) }), {
+      status: 500,
+      headers: { "content-type": "application/json", ...corsHeaders() },
+    });
+  }
 });
+
+function corsHeaders(): Record<string, string> {
+  return {
+    "access-control-allow-origin": "*",
+    "access-control-allow-headers": "authorization, content-type",
+    "access-control-allow-methods": "POST, OPTIONS",
+  };
+}
