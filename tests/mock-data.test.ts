@@ -82,7 +82,6 @@ describe("generateMockClassroom", () => {
         s.status === "tests-done" || s.status === "submitted";
       expect(s.passed !== undefined).toBe(hasResults);
       expect(s.total !== undefined).toBe(hasResults);
-      expect(s.score !== undefined).toBe(hasResults);
       if (hasResults) {
         expect(s.passed!).toBeGreaterThanOrEqual(0);
         expect(s.total!).toBeGreaterThanOrEqual(s.passed!);

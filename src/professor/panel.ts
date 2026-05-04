@@ -293,10 +293,9 @@ function describeStudent(s: MockStudent): string {
   const status = padRight(statusLabel(s.status), 16);
   const tests =
     s.passed !== undefined && s.total !== undefined
-      ? padRight(`${s.passed}/${s.total}`, 6)
-      : padRight("—", 6);
-  const score = s.score !== undefined ? `${s.score}/10` : "";
-  return `${status}${tests}${score}`;
+      ? `${s.passed}/${s.total}`
+      : "—";
+  return `${status}${tests}`;
 }
 
 function padRight(text: string, target: number): string {
@@ -312,9 +311,6 @@ function buildStudentTooltip(s: MockStudent): vscode.MarkdownString {
   md.appendMarkdown(`Status: ${statusLabel(s.status)}\n\n`);
   if (s.passed !== undefined && s.total !== undefined) {
     md.appendMarkdown(`Tests: ${s.passed}/${s.total}\n\n`);
-  }
-  if (s.score !== undefined) {
-    md.appendMarkdown(`Score: ${s.score}/10\n\n`);
   }
   if (s.branchName && s.shortSha) {
     md.appendMarkdown(`Branch: \`${s.branchName}\`\n\n`);

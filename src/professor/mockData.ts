@@ -29,7 +29,6 @@ export interface MockStudent {
   status: StudentStatusKind;
   passed?: number;
   total?: number;
-  score?: number;
   lastEventAt: number;
   // Submission metadata (only populated when status === "submitted")
   branchName?: string;
@@ -116,10 +115,6 @@ export function generateMockClassroom(seed = Date.now()): MockClassroom {
     const total = 5 + Math.floor(Math.random() * 6); // 5–10
     const hasResults = status === "tests-done" || status === "submitted";
     const passed = hasResults ? Math.floor(Math.random() * (total + 1)) : undefined;
-    const score =
-      hasResults && passed !== undefined
-        ? Number(((passed / total) * 10).toFixed(1))
-        : undefined;
     const isSubmission = status === "submitted";
 
     const base: MockStudent = {
@@ -131,7 +126,6 @@ export function generateMockClassroom(seed = Date.now()): MockClassroom {
     };
     if (passed !== undefined) base.passed = passed;
     if (hasResults) base.total = total;
-    if (score !== undefined) base.score = score;
     if (isSubmission) {
       base.branchName = `${nick}/${(seed.toString(16) + nick).slice(-4)}`;
       base.commitCount = 1 + Math.floor(Math.random() * 8);
