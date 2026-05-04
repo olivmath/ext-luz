@@ -5,6 +5,20 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.5] — 2026-05-04
+
+### Changed
+- **Version moved into the view title.** The sidebar header now reads `EXT-LUZ V0.7.5` on the welcome and `LIVE CLASS · EXT-LUZ V0.7.5` once a class is active. Set dynamically via `TreeView.title` from `context.extension.packageJSON.version`, so future bumps don't require touching package.json string fields again.
+- **GitHub icon moved to the title bar of the welcome view.** A `$(github)` action sits at the right of the welcome header. Clicking opens https://github.com/olivmath/ext-luz via `vscode.env.openExternal`. Available from the command palette as `ext-luz: Open the ext-luz GitHub repository`.
+- **Classroom title bar trimmed to two actions:** `$(stop-circle) End class` and `$(refresh) Refresh classroom`. The previous Create class / Copy join URL / Filter buttons are gone — they cluttered the live-class header. Copy join URL stays available from the command palette.
+- **Filter row removed from inside the classroom tree.** It was visual noise in the live view; live filtering still ships in the command palette as `ext-luz: Filter students` (plumbing kept for the v0.8+ webview migration where filtering becomes a real input field).
+
+### Removed
+- Welcome view footer line (`ext-luz v… $(github)`). The codicon never rendered there — viewsWelcome only expands codicons inside action buttons. Both pieces of info (version + repo link) are now in the title bar.
+
+### Added
+- New command `ext-luz.openRepo` for the title-bar GitHub icon and command palette access.
+
 ## [0.7.3] — 2026-05-04
 
 ### Changed

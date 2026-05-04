@@ -12,7 +12,7 @@
     }
   ],
   "publisher": "olivmath",
-  "version": "0.7.3",
+  "version": "0.7.5",
   "license": "MIT",
   "homepage": "https://github.com/olivmath/ext-luz",
   "repository": {
@@ -73,7 +73,8 @@
     "onCommand:ext-luz.copyJoinUrl",
     "onCommand:ext-luz.endClass",
     "onCommand:ext-luz.openClass",
-    "onCommand:ext-luz.classroom.removeStudent"
+    "onCommand:ext-luz.classroom.removeStudent",
+    "onCommand:ext-luz.openRepo"
   ],
   "contributes": {
     "viewsContainers": {
@@ -171,6 +172,11 @@
         "command": "ext-luz.classroom.removeStudent",
         "title": "ext-luz: Remove student from class",
         "icon": "$(trash)"
+      },
+      {
+        "command": "ext-luz.openRepo",
+        "title": "ext-luz: Open the ext-luz GitHub repository",
+        "icon": "$(github)"
       }
     ],
     "menus": {
@@ -196,34 +202,24 @@
           "group": "navigation@9"
         },
         {
-          "command": "ext-luz.createClass",
+          "command": "ext-luz.endClass",
           "when": "view == ext-luz.classroomTree",
           "group": "navigation@1"
         },
         {
-          "command": "ext-luz.copyJoinUrl",
-          "when": "view == ext-luz.classroomTree",
-          "group": "navigation@2"
-        },
-        {
-          "command": "ext-luz.classroom.setFilter",
-          "when": "view == ext-luz.classroomTree",
-          "group": "navigation@3"
-        },
-        {
-          "command": "ext-luz.endClass",
-          "when": "view == ext-luz.classroomTree",
-          "group": "navigation@4"
-        },
-        {
           "command": "ext-luz.classroom.refresh",
           "when": "view == ext-luz.classroomTree",
-          "group": "navigation@5"
+          "group": "navigation@2"
         },
         {
           "command": "ext-luz.createClass",
           "when": "view == ext-luz.testTree && !ext-luz.sessionActive",
           "group": "navigation@1"
+        },
+        {
+          "command": "ext-luz.openRepo",
+          "when": "view == ext-luz.testTree",
+          "group": "navigation@99"
         }
       ],
       "view/item/context": [
@@ -256,7 +252,7 @@
     "viewsWelcome": [
       {
         "view": "ext-luz.testTree",
-        "contents": "[$(add) Create class](command:ext-luz.createClass)\n\n[$(link) Join with link](command:ext-luz.joinSession)\n\next-luz v0.7.3 [$(github)](https://github.com/olivmath/ext-luz \"github.com/olivmath/ext-luz\")"
+        "contents": "[$(add) Create class](command:ext-luz.createClass)\n\n[$(link) Join with link](command:ext-luz.joinSession)"
       }
     ],
     "configuration": {

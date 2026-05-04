@@ -55,12 +55,18 @@ export async function activate(
   });
   context.subscriptions.push(treeView);
 
-  // v0.5.0 — prof classroom view (mocked) — visible when ext-luz.mode == professor
   professorProvider = new ProfessorTreeProvider();
   const classroomView = vscode.window.createTreeView("ext-luz.classroomTree", {
     treeDataProvider: professorProvider,
   });
   context.subscriptions.push(classroomView);
+
+  // Dynamic view titles: surface the running build version next to the
+  // view name. `TreeView.title` overrides the static `name` from
+  // package.json and updates without a window reload.
+  const version = context.extension.packageJSON.version as string;
+  treeView.title = `ext-luz v${version}`;
+  classroomView.title = `Live class · ext-luz v${version}`;
   registerMockDiff(context);
 
   controller.resolveHandler = async (item) => {
@@ -138,6 +144,11 @@ export async function activate(
     ),
     vscode.commands.registerCommand("ext-luz.classroom.refresh", () => {
       professorProvider?.refresh();
+    }),
+    vscode.commands.registerCommand("ext-luz.openRepo", async () => {
+      await vscode.env.openExternal(
+        vscode.Uri.parse("https://github.com/olivmath/ext-luz")
+      );
     }),
     vscode.commands.registerCommand(
       "ext-luz.classroom.removeStudent",

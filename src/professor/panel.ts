@@ -104,11 +104,6 @@ export class ProfessorTreeProvider
       description: `#${cls.classId} · ${active}/${total} active · live`,
     };
 
-    const filter: Node = {
-      kind: "filter",
-      query: this.filterQuery,
-    };
-
     const sorted = this.classroom.students
       .slice()
       .filter((s) => this.matchesFilter(s))
@@ -119,7 +114,7 @@ export class ProfessorTreeProvider
       student,
     }));
 
-    return [header, filter, ...studentNodes];
+    return [header, ...studentNodes];
   }
 
   private recentItem(cls: ProfClass): vscode.TreeItem {
