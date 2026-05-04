@@ -226,14 +226,19 @@ export class ProfessorTreeProvider
   }
 
   private studentItem(student: MockStudent): vscode.TreeItem {
-    // Every student row is `Collapsed` so VS Code always renders a
-    // chevron column — that keeps avatars and labels aligned across
-    // the whole list. When a student has no submission yet, expanding
-    // returns an empty array, which is the closest we get to "no
-    // children but reserve the chevron column" with the TreeView API.
+    // Only submitted students are collapsible — non-submitted rows
+    // showed a spurious chevron in v0.8.3. The trade-off is the
+    // alignment jump when one student submits; that needs the webview
+    // migration to fix properly (TreeView API has no way to reserve a
+    // chevron column without making the row expandable).
+    const collapsibleState =
+      student.status === "submitted" && student.submittedFiles?.length
+        ? vscode.TreeItemCollapsibleState.Collapsed
+        : vscode.TreeItemCollapsibleState.None;
+
     const item = new vscode.TreeItem(
       `@${student.nick}`,
-      vscode.TreeItemCollapsibleState.Collapsed
+      collapsibleState
     );
     item.id = `student:${student.nick}`;
     item.contextValue =

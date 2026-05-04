@@ -5,6 +5,13 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.5] — 2026-05-04
+
+### Changed
+- **Reverted v0.8.3's "always-collapsible" student rows.** Showing a chevron on every row to keep alignment was confusing — users clicked rows that didn't actually expand. The chevron now appears only on submitted students (the original behavior). The horizontal jump on submission is back as a known limitation; the proper fix lives in the webview migration.
+- **Live class header now shows the class title as the view title.** While a class is active the sidebar header reads `EXT-LUZ: DEMO CLASS` (with `#mock` as a smaller right-aligned description), instead of `EXT-LUZ: LIVE CLASS · V0.8.4`. The version stays in the welcome view title (`EXT-LUZ: V0.8.5`).
+- The classroom tree no longer needs its own redundant header row: the header row inside the tree was duplicating the same info that's now in the view title — but since we still want the live indicator and active count visible, the inline header row stays for now. Cleaner consolidation lives with the webview migration.
+
 ## [0.8.4] — 2026-05-04
 
 ### Fixed

@@ -22,6 +22,7 @@ let controller: vscode.TestController | undefined;
 let treeProvider: FoundryTreeProvider | undefined;
 let statusTracker: TestStatusTracker | undefined;
 let professorProvider: ProfessorTreeProvider | undefined;
+let classroomViewRef: vscode.TreeView<unknown> | undefined;
 
 export async function activate(
   context: vscode.ExtensionContext
@@ -67,13 +68,15 @@ export async function activate(
     treeDataProvider: professorProvider,
   });
   context.subscriptions.push(classroomView);
+  classroomViewRef = classroomView;
 
   // Dynamic view titles: surface the running build version. The activity
   // bar container already says "ext-luz" — VS Code joins them with " : "
   // so we keep the per-view title short to avoid `ext-luz: ext-luz vX`.
   const version = context.extension.packageJSON.version as string;
   treeView.title = `v${version}`;
-  classroomView.title = `Live class · v${version}`;
+  // Initial classroom title; updated dynamically by refreshClassroomContext.
+  classroomView.title = `v${version}`;
   registerMockDiff(context);
 
   controller.resolveHandler = async (item) => {
@@ -348,12 +351,28 @@ async function refreshSessionContext(): Promise<void> {
 }
 
 async function refreshClassroomContext(): Promise<void> {
-  const active = profClass.active() !== undefined;
+  const cls = profClass.active();
+  const active = cls !== undefined;
   await vscode.commands.executeCommand(
     "setContext",
     "ext-luz.classroomActive",
     active
   );
+  if (classroomViewRef) {
+    if (cls) {
+      // Class title takes the prominent header slot — VS Code shows it as
+      // "EXT-LUZ: <CLASS NAME>". Drop the version string here so the
+      // class name reads as a real title.
+      classroomViewRef.title = cls.title;
+      classroomViewRef.description = `#${cls.classId}`;
+    } else {
+      const version =
+        (vscode.extensions.getExtension("olivmath.ext-luz")?.packageJSON
+          ?.version as string | undefined) ?? "";
+      classroomViewRef.title = version ? `v${version}` : "";
+      classroomViewRef.description = undefined;
+    }
+  }
   professorProvider?.refresh();
   profStatus.refresh();
 }
