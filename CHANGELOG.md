@@ -5,6 +5,32 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.1] — 2026-05-04
+
+### Fixed
+- **Prof window no longer "enters as student" after a reload.** `session.current()` was reading from `globalState`, which is shared across every VS Code window on the machine. A student session in window A would set `ext-luz.sessionActive=true` in the prof's window B too, hiding the welcome view. `current()` now also requires the open workspace's first folder to match the stored `clonePath` — so each window only sees its own session. `globalState` is still the storage so a session set in the source window is visible in the cloned-folder window after `vscode.openFolder`.
+- **Submit / git push now uses the GitHub access token instead of the OS keychain.** The aluno's push to their own fork was being rejected because the keychain had a different GitHub identity cached (typically the prof's). Submit now constructs a one-shot HTTPS URL with the student's `x-access-token` inline (the token already has `repo` scope from sign-in) and pushes to that URL, then wires up `branch.<name>.upstream` separately so a manual `git push` from the terminal still tracks origin.
+
+## [0.13.0] — 2026-05-04
+
+### Added — Workspace-aware "Create class"
+The prof's `Create class` flow now reads the active workspace instead of asking for `owner/repo`. When the workspace is already a Foundry repo with a GitHub `origin` remote, the command jumps straight to the title prompt and creates the class. When it isn't, a QuickPick offers to **Open existing folder** or **Clone GitHub repo**, persists a 5-minute pending intent in `globalState`, and reloads the window — `activate()` re-fires `Create class` automatically so the prof lands on the working flow without re-clicking.
+
+- New `professor/foundryDetect.ts`: probes `foundry.toml` in the first workspace folder and parses `git remote get-url origin` (https / `git@` / `ssh://` / `git://`).
+- New `professor/intent.ts`: `globalState`-backed pending intent under `ext-luz.pendingIntent` with a 5-minute TTL and defensive shape checks.
+- New `professor/openOrClone.ts`: QuickPick + Open Folder branch + Clone branch (inline `git clone --progress` into `~/ext-luz-classes/<repoName>`).
+- `professor/createClass.ts` refactored: branches on the detection result, drops the `owner/repo` input, and only asks for the title in the happy path.
+- `auth/session.ts` clears the pending intent on `signOut` so a different account doesn't inherit it.
+- 29 new vitest cases covering the GitHub URL parser and the intent storage / TTL boundary.
+
+### Changed — Hard fails for non-publishable repos
+Creating a class now **requires** an `origin` remote pointing at GitHub. Repos with no remote, a non-GitHub remote, or an unparseable GitHub remote surface an actionable error and abort — no fallback into the Open/Clone helper. The student flow is untouched.
+
+## [0.12.1] — 2026-05-04
+
+### Fixed
+- **Test discovery no longer fires outside of an active student session.** Previously, opening any workspace with a `foundry.toml` would auto-discover tests and populate the ext-luz test tree, which hid the welcome view (Sign in / Create class / Join with link) and made it look like the user had silently entered student mode. Discovery now early-exits unless `session.isActiveInWorkspace()` is true — i.e., the open workspace is the clonePath of an active session. The welcome view stays put until the user explicitly Joins a class. Leaving a session also clears any discovered test items so the welcome view returns immediately.
+
 ## [0.12.0] — 2026-05-04
 
 ### Added — Live Supabase backend

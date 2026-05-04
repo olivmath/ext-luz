@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { getCurrentSession } from "../auth/session";
 import { errorMessage } from "../errors";
 import * as log from "../log";
+import { parseRepoCoords } from "../repoCoords";
 import { active as activeClass } from "./profClass";
 import { ProfessorTreeProvider } from "./panel";
 
@@ -19,11 +20,6 @@ import { ProfessorTreeProvider } from "./panel";
 export const GH_SCHEME = "extluz-gh";
 
 const GITHUB_API = "https://api.github.com";
-
-interface RepoCoords {
-  owner: string;
-  repo: string;
-}
 
 let providerRef: GithubContentProvider | undefined;
 let panelRef: ProfessorTreeProvider | undefined;
@@ -128,8 +124,8 @@ export async function openStudentDiff(
     return;
   }
 
-  const baseRepo = parseRepo(cls.baseRepo);
-  const fork = parseRepo(student.forkUrl);
+  const baseRepo = parseRepoCoords(cls.baseRepo);
+  const fork = parseRepoCoords(student.forkUrl);
   if (!baseRepo || !fork) {
     vscode.window.showErrorMessage(
       `ext-luz: could not parse repo coords (base=${cls.baseRepo}, fork=${student.forkUrl})`
@@ -156,23 +152,4 @@ export async function openStudentDiff(
     right,
     `${filePath} — base ↔ @${nick}`
   );
-}
-
-function parseRepo(input: string): RepoCoords | undefined {
-  if (!input) return undefined;
-  // Short form: owner/repo
-  const short = input.match(/^([\w.-]+)\/([\w.-]+?)(?:\.git)?$/);
-  if (short) return { owner: short[1]!, repo: short[2]! };
-
-  // SSH form: git@github.com:owner/repo(.git)?
-  const ssh = input.match(/^git@github\.com:([\w.-]+)\/([\w.-]+?)(?:\.git)?$/);
-  if (ssh) return { owner: ssh[1]!, repo: ssh[2]! };
-
-  // HTTPS form: https://github.com/owner/repo(.git)?
-  const https = input.match(
-    /^https?:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/
-  );
-  if (https) return { owner: https[1]!, repo: https[2]! };
-
-  return undefined;
 }

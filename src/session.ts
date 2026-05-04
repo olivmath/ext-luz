@@ -24,6 +24,25 @@ export function init(context: vscode.ExtensionContext): void {
 }
 
 export function current(): Session | undefined {
+  const stored = ctx?.globalState.get<Session>(STATE_KEY);
+  if (!stored) return undefined;
+  // globalState is machine-wide. A session recorded in the aluno's clone
+  // window must not leak into the prof's window — without this scope check
+  // the prof's `sessionActive` context flips true and the welcome view
+  // hides. Match by the open workspace's first folder so each window only
+  // sees its own session.
+  const folder = (vscode.workspace.workspaceFolders || [])[0];
+  if (!folder) return undefined;
+  if (folder.uri.fsPath !== stored.clonePath) return undefined;
+  return stored;
+}
+
+/**
+ * Like `current()` but returns the stored session even when the active
+ * workspace folder doesn't match. Use only when an explicit cross-window
+ * read is required (e.g. signOut cleanup).
+ */
+export function currentRaw(): Session | undefined {
   return ctx?.globalState.get<Session>(STATE_KEY);
 }
 

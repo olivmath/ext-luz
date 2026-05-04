@@ -2,6 +2,8 @@ import * as vscode from "vscode";
 import { apiCall } from "../api/client";
 import { errorMessage, isApiError } from "../errors";
 import * as log from "../log";
+import { detectFoundryRepo } from "./foundryDetect";
+import { runOpenOrCloneFlow } from "./openOrClone";
 import {
   ProfClass,
   generateClassId,
@@ -18,31 +20,46 @@ interface SessionCreateResponse {
 }
 
 /**
- * Multi-step InputBox flow to create a class. POSTs to the
- * `session-create` edge function which is the source of truth for the
- * class id; we fall back to a locally generated id if the backend
- * doesn't return one (offline scenarios — class still works locally).
+ * Drive the prof's "create class" flow off the active workspace.
+ * If the workspace is a Foundry repo with a GitHub remote, only ask
+ * for the title; otherwise hand off to the Open/Clone helper which
+ * persists a pending intent and reloads VS Code so the next activate
+ * can re-fire this command.
  */
-export async function createClassFlow(): Promise<ProfClass | undefined> {
-  // Step 1/2 — Base repository
-  const baseRepo = await vscode.window.showInputBox({
-    title: "Create class — Base repository",
-    prompt: "owner/repo or full git URL",
-    placeHolder: "huntly/cpf-validator",
-    ignoreFocusOut: true,
-    validateInput: (value) => {
-      const trimmed = value.trim();
-      if (!trimmed) return "Repository is required";
-      const isShort = /^[\w.-]+\/[\w.-]+$/.test(trimmed);
-      const isUrl = /^(https?:\/\/|git@|ssh:\/\/|git:\/\/)/.test(trimmed);
-      if (!isShort && !isUrl)
-        return "Use 'owner/repo' or a full git URL";
-      return null;
-    },
-  });
-  if (!baseRepo) return undefined;
+export async function createClassFlow(
+  context: vscode.ExtensionContext
+): Promise<ProfClass | undefined> {
+  const status = await detectFoundryRepo();
 
-  // Step 2/2 — Class title
+  if (status.kind === "no-workspace" || status.kind === "no-foundry") {
+    await runOpenOrCloneFlow(context);
+    return undefined;
+  }
+
+  if (status.kind === "no-remote") {
+    vscode.window.showErrorMessage(
+      "ext-luz: this Foundry repo has no `origin` remote. Push it to GitHub first."
+    );
+    return undefined;
+  }
+
+  if (status.kind === "non-github-remote") {
+    vscode.window.showErrorMessage(
+      `ext-luz: only GitHub repos are supported as the class base. Current \`origin\`: \`${status.remoteUrl}\`.`
+    );
+    return undefined;
+  }
+
+  if (status.kind === "unparseable-remote") {
+    vscode.window.showErrorMessage(
+      `ext-luz: could not parse GitHub remote \`${status.remoteUrl}\`.`
+    );
+    return undefined;
+  }
+
+  const baseRepo = `${status.coords.owner}/${status.coords.repo}`;
+
+  // Only the title prompt — the base repo comes from the workspace.
   const title = await vscode.window.showInputBox({
     title: "Create class — Title",
     prompt: "Class title",
@@ -53,22 +70,20 @@ export async function createClassFlow(): Promise<ProfClass | undefined> {
   });
   if (!title) return undefined;
 
-  // Step 3 — final confirmation before we generate state and copy
-  // anything to the clipboard
+  const trimmedTitle = title.trim();
+
   const confirm = await vscode.window.showInformationMessage(
-    `Create class "${title.trim()}" using ${baseRepo.trim()}?`,
+    `Create class "${trimmedTitle}" using ${baseRepo}?`,
     { modal: true },
     "Create"
   );
   if (confirm !== "Create") return undefined;
 
-  const trimmedRepo = baseRepo.trim();
-  const trimmedTitle = title.trim();
   let classId = generateClassId();
 
   try {
     const r = await apiCall<SessionCreateResponse>("session-create", {
-      baseRepo: trimmedRepo,
+      baseRepo,
       title: trimmedTitle,
     });
     const remoteId = r.id ?? r.classId;
@@ -85,11 +100,11 @@ export async function createClassFlow(): Promise<ProfClass | undefined> {
     return undefined;
   }
 
-  const joinUrl = makeJoinUrl(classId, trimmedRepo);
+  const joinUrl = makeJoinUrl(classId, baseRepo);
   const cls: ProfClass = {
     classId,
     title: trimmedTitle,
-    baseRepo: trimmedRepo,
+    baseRepo,
     joinUrl,
     createdAt: Date.now(),
   };
