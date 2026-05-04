@@ -5,6 +5,11 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.3] — 2026-05-04
+
+### Fixed
+- **Student rows no longer jump horizontally** when any one of them is expandable. VS Code reserves a chevron column for the whole list as soon as one row is `Collapsed`, but our previous logic only made submitted rows collapsible — so the moment a single submission landed, every other row shifted to make room for the chevron column. Now every student row is `Collapsed` so the chevron column is always reserved and the avatars/labels stay aligned regardless of who has submitted. Expanding a non-submitted student returns no children (the TreeView API doesn't have a "reserve chevron column without making the row expandable" option).
+
 ## [0.8.2] — 2026-05-04
 
 ### Fixed
