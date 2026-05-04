@@ -49,6 +49,13 @@ export async function activate(
   await refreshSessionContext();
   await refreshClassroomContext();
 
+  // If this workspace was opened as a session clone, drop the user
+  // straight onto the ext-luz panel so the tests/dashboard are visible
+  // without a manual click on the activity bar.
+  if (session.isActiveInWorkspace()) {
+    await vscode.commands.executeCommand("workbench.view.extension.ext-luz");
+  }
+
   treeProvider = new FoundryTreeProvider(controller, statusTracker);
   const treeView = vscode.window.createTreeView("ext-luz.testTree", {
     treeDataProvider: treeProvider,
@@ -373,14 +380,25 @@ async function joinSession(): Promise<void> {
   // fake session in globalState so the title-bar swap (Submit / Leave)
   // and the rest of the wiring exercise as if a real session were active.
   if (repoUrl.trim() === "test") {
+    // For the mock session, treat the *current* workspace as the
+    // session "clone path" so `isActiveInWorkspace()` returns true and
+    // the welcome view yields to the session UI.
+    const currentFolder = vscode.workspace.workspaceFolders?.[0];
     await session.set({
       sessionId: "mock",
       repoUrl: "test://mock",
       branchName: "student/mock",
-      clonePath: "/tmp/ext-luz-mock-session",
+      clonePath: currentFolder?.uri.fsPath ?? "/tmp/ext-luz-mock-session",
       joinedAt: Date.now(),
     });
     await refreshSessionContext();
+    await vscode.commands.executeCommand("workbench.view.extension.ext-luz");
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    try {
+      await vscode.commands.executeCommand("ext-luz.testTree.focus");
+    } catch (err) {
+      log.warn(`could not focus testTree: ${err}`);
+    }
     vscode.window.showInformationMessage(
       "ext-luz: mock student session active."
     );

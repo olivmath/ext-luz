@@ -5,6 +5,13 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.4] — 2026-05-04
+
+### Fixed
+- **Student dashboard now opens after Join with link.**
+  - For the `test` mock shortcut: after setting the session state, the ext-luz panel is opened and the test tree focused automatically. The mock now also writes the *current* workspace as its `clonePath`, so `isActiveInWorkspace()` correctly reports the window as a session.
+  - For the real clone flow: when the cloned workspace activates, the extension detects via `isActiveInWorkspace()` that it was opened as a session clone and auto-opens the ext-luz panel. Previously the panel stayed collapsed and the user had to click the activity bar manually.
+
 ## [0.8.3] — 2026-05-04
 
 ### Fixed
