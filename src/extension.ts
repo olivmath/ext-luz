@@ -318,6 +318,25 @@ export async function activate(
     ),
   );
 
+  context.subscriptions.push(
+    vscode.window.registerUriHandler({
+      handleUri: async (uri) => {
+        if (uri.path !== "/join") {
+          log.warn(`ext-luz URI handler: unknown path ${uri.path}`);
+          return;
+        }
+        const repo = new URLSearchParams(uri.query).get("repo");
+        if (!repo) {
+          vscode.window.showErrorMessage(
+            "ext-luz: join link missing 'repo' parameter."
+          );
+          return;
+        }
+        await joinSessionWithRepo(repo);
+      },
+    })
+  );
+
   // File watcher: re-discover when test files change
   const watcher = vscode.workspace.createFileSystemWatcher("**/*.t.sol");
   context.subscriptions.push(
@@ -443,52 +462,84 @@ async function refreshClassroomContext(): Promise<void> {
 }
 
 async function joinSession(): Promise<void> {
-  const repoUrl = await vscode.window.showInputBox({
+  const input = await vscode.window.showInputBox({
     title: "ext-luz — Join a class session",
     prompt:
-      "Paste a Foundry repository URL (https or ssh) — type 'test' for a mock student session.",
-    placeHolder: "https://github.com/foundry-rs/forge-template",
+      "Paste a vscode:// join link from the instructor — or a git repo URL — or type 'test' for a mock session.",
+    placeHolder: "vscode://olivmath.ext-luz/join?id=...",
     ignoreFocusOut: true,
     validateInput: (value) => {
       const trimmed = value.trim();
       if (!trimmed) return "URL is required";
-      if (trimmed === "test") return null; // mock shortcut
+      if (trimmed === "test") return null;
+      if (trimmed.startsWith("vscode://olivmath.ext-luz/join")) return null;
       if (!/^(https?:\/\/|git@|ssh:\/\/|git:\/\/)/.test(trimmed))
-        return "Must be a git URL (https / ssh / git)";
+        return "Must be a vscode:// join link or a git URL";
       return null;
     },
   });
-  if (!repoUrl) return;
+  if (!input) return;
+
+  const trimmed = input.trim();
 
   // Mock shortcut — skip the folder picker and the actual clone; drop a
   // fake session in globalState so the title-bar swap (Submit / Leave)
   // and the rest of the wiring exercise as if a real session were active.
-  if (repoUrl.trim() === "test") {
-    // For the mock session, treat the *current* workspace as the
-    // session "clone path" so `isActiveInWorkspace()` returns true and
-    // the welcome view yields to the session UI.
-    const currentFolder = vscode.workspace.workspaceFolders?.[0];
-    await session.set({
-      sessionId: "mock",
-      repoUrl: "test://mock",
-      branchName: "student/mock",
-      clonePath: currentFolder?.uri.fsPath ?? "/tmp/ext-luz-mock-session",
-      joinedAt: Date.now(),
-    });
-    await refreshSessionContext();
-    await vscode.commands.executeCommand("workbench.view.extension.ext-luz");
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    try {
-      await vscode.commands.executeCommand("ext-luz.testTree.focus");
-    } catch (err: unknown) {
-      log.warn(`could not focus testTree: ${errorMessage(err)}`);
-    }
-    vscode.window.showInformationMessage(
-      "ext-luz: mock student session active."
-    );
+  if (trimmed === "test") {
+    await joinMockSession();
     return;
   }
 
+  let cloneUrl: string;
+  if (trimmed.startsWith("vscode://olivmath.ext-luz/join")) {
+    const extracted = repoFromJoinUri(trimmed);
+    if (!extracted) {
+      vscode.window.showErrorMessage(
+        "ext-luz: join link missing 'repo' — ask the instructor for a fresh link."
+      );
+      return;
+    }
+    cloneUrl = extracted;
+  } else {
+    cloneUrl = trimmed;
+  }
+
+  await joinSessionWithRepo(cloneUrl);
+}
+
+async function joinMockSession(): Promise<void> {
+  const currentFolder = vscode.workspace.workspaceFolders?.[0];
+  await session.set({
+    sessionId: "mock",
+    repoUrl: "test://mock",
+    branchName: "student/mock",
+    clonePath: currentFolder?.uri.fsPath ?? "/tmp/ext-luz-mock-session",
+    joinedAt: Date.now(),
+  });
+  await refreshSessionContext();
+  await vscode.commands.executeCommand("workbench.view.extension.ext-luz");
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  try {
+    await vscode.commands.executeCommand("ext-luz.testTree.focus");
+  } catch (err: unknown) {
+    log.warn(`could not focus testTree: ${errorMessage(err)}`);
+  }
+  vscode.window.showInformationMessage(
+    "ext-luz: mock student session active."
+  );
+}
+
+function repoFromJoinUri(joinUri: string): string | undefined {
+  try {
+    const uri = vscode.Uri.parse(joinUri);
+    const params = new URLSearchParams(uri.query);
+    return params.get("repo") ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function joinSessionWithRepo(cloneUrl: string): Promise<void> {
   // Ask where to put the clone. Default to ~/ext-luz-sessions/, but let
   // the user pick anywhere — including their existing dev folder.
   const defaultDir = vscode.Uri.file(sessionsDir());
@@ -519,7 +570,7 @@ async function joinSession(): Promise<void> {
         title: "ext-luz — joining session",
         cancellable: false,
       },
-      (progress) => cloneRepo(repoUrl.trim(), sessionId, parentDir, progress)
+      (progress) => cloneRepo(cloneUrl, sessionId, parentDir, progress)
     );
     clonePath = result.fsPath;
   } catch (err: unknown) {
@@ -531,7 +582,7 @@ async function joinSession(): Promise<void> {
 
   await session.set({
     sessionId,
-    repoUrl: repoUrl.trim(),
+    repoUrl: cloneUrl,
     branchName,
     clonePath,
     joinedAt: Date.now(),

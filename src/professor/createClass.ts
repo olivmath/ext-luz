@@ -43,7 +43,7 @@ export async function createClassFlow(): Promise<ProfClass | undefined> {
       classId: "mock",
       title: "Demo class",
       baseRepo: MOCK_REPO,
-      joinUrl: makeJoinUrl("mock"),
+      joinUrl: makeJoinUrl("mock", MOCK_REPO),
       createdAt: Date.now(),
     };
     await setActive(cls);
@@ -74,7 +74,7 @@ export async function createClassFlow(): Promise<ProfClass | undefined> {
   if (confirm !== "Create") return undefined;
 
   const classId = generateClassId();
-  const joinUrl = makeJoinUrl(classId);
+  const joinUrl = makeJoinUrl(classId, baseRepo.trim());
   const cls: ProfClass = {
     classId,
     title: title.trim(),

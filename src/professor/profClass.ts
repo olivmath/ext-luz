@@ -70,9 +70,20 @@ export function generateClassId(): string {
   return Math.random().toString(16).slice(2, 6).padStart(4, "0");
 }
 
-export function makeJoinUrl(classId: string): string {
-  // vscode:// URI handler we'll register in extension.ts (v0.7+ wires real navigation)
-  return `vscode://olivmath.ext-luz/join?id=${classId}`;
+export function makeJoinUrl(classId: string, baseRepo: string): string {
+  const params = new URLSearchParams({
+    id: classId,
+    repo: normalizeRepoUrl(baseRepo),
+  });
+  return `vscode://olivmath.ext-luz/join?${params.toString()}`;
+}
+
+function normalizeRepoUrl(input: string): string {
+  // "owner/repo" → full https git URL; otherwise pass through (already a URL).
+  if (/^[\w.-]+\/[\w.-]+$/.test(input)) {
+    return `https://github.com/${input}.git`;
+  }
+  return input;
 }
 
 export function relativeTime(ts: number): string {
