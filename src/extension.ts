@@ -61,12 +61,12 @@ export async function activate(
   });
   context.subscriptions.push(classroomView);
 
-  // Dynamic view titles: surface the running build version next to the
-  // view name. `TreeView.title` overrides the static `name` from
-  // package.json and updates without a window reload.
+  // Dynamic view titles: surface the running build version. The activity
+  // bar container already says "ext-luz" — VS Code joins them with " : "
+  // so we keep the per-view title short to avoid `ext-luz: ext-luz vX`.
   const version = context.extension.packageJSON.version as string;
-  treeView.title = `ext-luz v${version}`;
-  classroomView.title = `Live class · ext-luz v${version}`;
+  treeView.title = `v${version}`;
+  classroomView.title = `Live class · v${version}`;
   registerMockDiff(context);
 
   controller.resolveHandler = async (item) => {
@@ -355,18 +355,37 @@ async function joinSession(): Promise<void> {
   const repoUrl = await vscode.window.showInputBox({
     title: "ext-luz — Join a class session",
     prompt:
-      "Paste a Foundry repository URL (https or ssh). The repo will be cloned locally and opened.",
+      "Paste a Foundry repository URL (https or ssh) — type 'test' for a mock student session.",
     placeHolder: "https://github.com/foundry-rs/forge-template",
     ignoreFocusOut: true,
     validateInput: (value) => {
       const trimmed = value.trim();
       if (!trimmed) return "URL is required";
+      if (trimmed === "test") return null; // mock shortcut
       if (!/^(https?:\/\/|git@|ssh:\/\/|git:\/\/)/.test(trimmed))
         return "Must be a git URL (https / ssh / git)";
       return null;
     },
   });
   if (!repoUrl) return;
+
+  // Mock shortcut — skip the folder picker and the actual clone; drop a
+  // fake session in globalState so the title-bar swap (Submit / Leave)
+  // and the rest of the wiring exercise as if a real session were active.
+  if (repoUrl.trim() === "test") {
+    await session.set({
+      sessionId: "mock",
+      repoUrl: "test://mock",
+      branchName: "student/mock",
+      clonePath: "/tmp/ext-luz-mock-session",
+      joinedAt: Date.now(),
+    });
+    await refreshSessionContext();
+    vscode.window.showInformationMessage(
+      "ext-luz: mock student session active."
+    );
+    return;
+  }
 
   // Ask where to put the clone. Default to ~/ext-luz-sessions/, but let
   // the user pick anywhere — including their existing dev folder.

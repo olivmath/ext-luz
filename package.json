@@ -12,7 +12,7 @@
     }
   ],
   "publisher": "olivmath",
-  "version": "0.7.5",
+  "version": "0.8.1",
   "license": "MIT",
   "homepage": "https://github.com/olivmath/ext-luz",
   "repository": {
@@ -182,11 +182,6 @@
     "menus": {
       "view/title": [
         {
-          "command": "ext-luz.joinSession",
-          "when": "view == ext-luz.testTree && !ext-luz.sessionActive",
-          "group": "navigation@1"
-        },
-        {
           "command": "ext-luz.submit",
           "when": "view == ext-luz.testTree && ext-luz.sessionActive",
           "group": "navigation@1"
@@ -198,8 +193,8 @@
         },
         {
           "command": "ext-luz.refresh",
-          "when": "view == ext-luz.testTree",
-          "group": "navigation@9"
+          "when": "view == ext-luz.testTree && ext-luz.sessionActive",
+          "group": "navigation@3"
         },
         {
           "command": "ext-luz.endClass",
@@ -212,13 +207,8 @@
           "group": "navigation@2"
         },
         {
-          "command": "ext-luz.createClass",
-          "when": "view == ext-luz.testTree && !ext-luz.sessionActive",
-          "group": "navigation@1"
-        },
-        {
           "command": "ext-luz.openRepo",
-          "when": "view == ext-luz.testTree",
+          "when": "view == ext-luz.testTree && !ext-luz.sessionActive",
           "group": "navigation@99"
         }
       ],

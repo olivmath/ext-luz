@@ -5,6 +5,24 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] — 2026-05-04
+
+### Fixed
+- **Duplicate "EXT-LUZ: EXT-LUZ V0.X" in the view header.** The activity bar container is already labeled "ext-luz", and VS Code joins it with the per-view title via " : ". We were setting both to include "ext-luz", which produced the duplication. View title is now just the short version (`v0.8.1` and `Live class · v0.8.1`), so the rendered header reads `EXT-LUZ: V0.8.1` and `EXT-LUZ: LIVE CLASS · V0.8.1`.
+- **Welcome title bar trimmed** — `+` Create class and `person-add` Join with link were duplicated in both the title bar and the welcome body buttons. Removed from the title bar; only the GitHub icon remains in the welcome chrome. Refresh now appears only when a session is active (it's only meaningful for re-discovering Foundry tests, which only matters mid-session).
+
+## [0.8.0] — 2026-05-04
+
+### Added — Demo shortcuts
+
+Two literal-string shortcuts for live demos and screenshots — they skip
+all form steps and drop the user straight into the populated UI.
+
+- **Professor mock**: type `admin/test` as the repository in **Create class** → no title prompt, no confirmation, no clipboard write. Class `#mock` titled "Demo class" goes live immediately and the classroom panel opens with the 10 mock students.
+- **Student mock**: type `test` as the URL in **Join with link** → no folder picker, no `git clone`, no real clone path. A fake session lands in `globalState` so the `ext-luz.sessionActive` context flips and the title bar swaps to Submit / Leave. Useful for exercising the student-side wiring without an internet connection or a real Foundry repo.
+
+Both shortcuts are documented inline in the input box prompts.
+
 ## [0.7.5] — 2026-05-04
 
 ### Changed

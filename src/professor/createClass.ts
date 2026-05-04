@@ -14,16 +14,19 @@ import {
  * stores the canonical class id returned by the backend.
  */
 
+export const MOCK_REPO = "admin/test";
+
 export async function createClassFlow(): Promise<ProfClass | undefined> {
   // Step 1/2 — Base repository
   const baseRepo = await vscode.window.showInputBox({
     title: "Create class — Base repository",
-    prompt: "owner/repo or full git URL",
+    prompt: "owner/repo or full git URL — type 'admin/test' for a mock demo class",
     placeHolder: "huntly/cpf-validator",
     ignoreFocusOut: true,
     validateInput: (value) => {
       const trimmed = value.trim();
       if (!trimmed) return "Repository is required";
+      if (trimmed === MOCK_REPO) return null; // mock shortcut bypasses URL validation
       const isShort = /^[\w.-]+\/[\w.-]+$/.test(trimmed);
       const isUrl = /^(https?:\/\/|git@|ssh:\/\/|git:\/\/)/.test(trimmed);
       if (!isShort && !isUrl)
@@ -32,6 +35,23 @@ export async function createClassFlow(): Promise<ProfClass | undefined> {
     },
   });
   if (!baseRepo) return undefined;
+
+  // Mock shortcut — demo path that skips title input and confirmation,
+  // drops the user straight into the populated classroom panel.
+  if (baseRepo.trim() === MOCK_REPO) {
+    const cls: ProfClass = {
+      classId: "mock",
+      title: "Demo class",
+      baseRepo: MOCK_REPO,
+      joinUrl: makeJoinUrl("mock"),
+      createdAt: Date.now(),
+    };
+    await setActive(cls);
+    vscode.window.showInformationMessage(
+      "ext-luz: mock class active — populated with demo students."
+    );
+    return cls;
+  }
 
   // Step 2/2 — Class title
   const title = await vscode.window.showInputBox({
