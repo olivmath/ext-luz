@@ -113,8 +113,9 @@ function collectionToNodes(
   collection: vscode.TestItemCollection
 ): TreeNode[] {
   const nodes: TreeNode[] = [];
+  // Preserve insertion order from the controller — discovery sorts contracts
+  // and tests by their line number so the tree matches the source file.
   collection.forEach((item) => nodes.push(nodeFromItem(item)));
-  nodes.sort((a, b) => a.label.localeCompare(b.label));
   return nodes;
 }
 
@@ -148,10 +149,8 @@ function iconForStatus(
 ): vscode.ThemeIcon {
   switch (status) {
     case "running":
-      return new vscode.ThemeIcon(
-        "loading~spin",
-        new vscode.ThemeColor("testing.runAction")
-      );
+      // No themeColor → renders in the default sidebar foreground (white in dark themes).
+      return new vscode.ThemeIcon("loading~spin");
     case "passed":
       return new vscode.ThemeIcon(
         "pass-filled",

@@ -19,21 +19,37 @@ interface ForgeListJson {
 
 const FN_REGEX =
   /^\s*function\s+(test\w+|invariant\w+|setUp|fuzz\w+)\s*\(/;
+const CONTRACT_REGEX = /^\s*(?:abstract\s+)?contract\s+(\w+)/;
 
-async function parseTestLines(
-  fileUri: vscode.Uri
-): Promise<Map<string, number>> {
-  const result = new Map<string, number>();
+interface ParsedSource {
+  contracts: Map<string, number>; // contract name → line
+  tests: Map<string, number>; // test fn name → line
+}
+
+async function parseTestSource(fileUri: vscode.Uri): Promise<ParsedSource> {
+  const result: ParsedSource = {
+    contracts: new Map(),
+    tests: new Map(),
+  };
   try {
     const bytes = await vscode.workspace.fs.readFile(fileUri);
     const text = new TextDecoder("utf-8").decode(bytes);
     const lines = text.split(/\r?\n/);
     for (let i = 0; i < lines.length; i++) {
-      const m = FN_REGEX.exec(lines[i]);
-      if (m) result.set(m[1], i);
+      const cm = CONTRACT_REGEX.exec(lines[i]);
+      if (cm) {
+        result.contracts.set(cm[1], i);
+        continue;
+      }
+      const fm = FN_REGEX.exec(lines[i]);
+      if (fm) {
+        result.tests.set(fm[1], i);
+      }
     }
   } catch (err: any) {
-    log.warn(`Could not read ${fileUri.fsPath} for line ranges: ${err.message || err}`);
+    log.warn(
+      `Could not read ${fileUri.fsPath} for line ranges: ${err.message || err}`
+    );
   }
   return result;
 }
@@ -151,6 +167,8 @@ async function populateController(
 
   const pathItems: vscode.TestItem[] = [];
 
+  // File paths stay alphabetical (matches `ls`); contracts and tests
+  // inside a file follow source order via parsed line numbers.
   for (const filePath of Object.keys(parsed).sort()) {
     const fileUri = vscode.Uri.file(path.join(folder.uri.fsPath, filePath));
     const pathItem = controller.createTestItem(
@@ -160,24 +178,38 @@ async function populateController(
     );
     pathItem.description = filePath;
 
-    const lineMap = await parseTestLines(fileUri);
+    const source = await parseTestSource(fileUri);
 
     const contracts = parsed[filePath];
-    for (const contract of Object.keys(contracts).sort()) {
+    const contractNames = Object.keys(contracts).sort((a, b) => {
+      const la = source.contracts.get(a) ?? Number.MAX_SAFE_INTEGER;
+      const lb = source.contracts.get(b) ?? Number.MAX_SAFE_INTEGER;
+      return la - lb;
+    });
+
+    for (const contract of contractNames) {
       const contractItem = controller.createTestItem(
         encodeContractId(filePath, contract),
         contract,
         fileUri
       );
 
-      for (const fn of contracts[contract].slice().sort()) {
+      const sortedFns = contracts[contract].slice().sort((a, b) => {
+        const cleanA = a.replace(/\(.*$/, "");
+        const cleanB = b.replace(/\(.*$/, "");
+        const la = source.tests.get(cleanA) ?? Number.MAX_SAFE_INTEGER;
+        const lb = source.tests.get(cleanB) ?? Number.MAX_SAFE_INTEGER;
+        return la - lb;
+      });
+
+      for (const fn of sortedFns) {
         const cleanFn = fn.replace(/\(.*$/, "");
         const testItem = controller.createTestItem(
           encodeTestId(filePath, contract, cleanFn),
           cleanFn,
           fileUri
         );
-        const line = lineMap.get(cleanFn);
+        const line = source.tests.get(cleanFn);
         if (line !== undefined) {
           testItem.range = new vscode.Range(line, 0, line, 0);
         }
