@@ -179,6 +179,19 @@
         "command": "ext-luz.openRepo",
         "title": "ext-luz: Open the ext-luz GitHub repository",
         "icon": "$(github)"
+      },
+      {
+        "command": "ext-luz.signIn",
+        "title": "ext-luz: Sign in with GitHub",
+        "icon": "$(github)"
+      },
+      {
+        "command": "ext-luz.signOut",
+        "title": "ext-luz: Sign out"
+      },
+      {
+        "command": "ext-luz.dev.ping",
+        "title": "ext-luz: Dev — ping session-create"
       }
     ],
     "menus": {
@@ -244,8 +257,13 @@
     "viewsWelcome": [
       {
         "view": "ext-luz.testTree",
+        "contents": "Sign in with your GitHub account to create classes, join with a link, and submit work.\n\n[$(github) Sign in with GitHub](command:ext-luz.signIn)",
+        "when": "!ext-luz.authenticated"
+      },
+      {
+        "view": "ext-luz.testTree",
         "contents": "[$(add) Create class](command:ext-luz.createClass)\n\n[$(link) Join with link](command:ext-luz.joinSession)",
-        "when": "!ext-luz.sessionActive"
+        "when": "ext-luz.authenticated && !ext-luz.sessionActive"
       }
     ],
     "configuration": {
