@@ -144,7 +144,7 @@ export function generateMockClassroom(seed = Date.now()): MockClassroom {
   });
   return {
     sessionId: "demo-001",
-    title: "TDD Solidity — turma demo",
+    title: "Demo class",
     startedAt: seed - 30 * 60 * 1000,
     students,
   };

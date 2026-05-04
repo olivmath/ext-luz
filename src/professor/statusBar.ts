@@ -9,7 +9,7 @@ export function init(context: vscode.ExtensionContext): void {
     99
   );
   item.command = "ext-luz.classroom.focus";
-  item.tooltip = "ext-luz: focar painel da turma";
+  item.tooltip = "ext-luz: focus the classroom panel";
   context.subscriptions.push(item);
   refresh();
 }
@@ -21,6 +21,6 @@ export function refresh(): void {
     item.hide();
     return;
   }
-  item.text = `$(broadcast) Aula ao vivo · #${cls.classId}`;
+  item.text = `$(broadcast) Live class · #${cls.classId}`;
   item.show();
 }

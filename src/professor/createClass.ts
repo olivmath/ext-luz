@@ -15,33 +15,32 @@ import {
  */
 
 export async function createClassFlow(): Promise<ProfClass | undefined> {
-  // Step 1 — base repo
+  // Step 1/2 — Base repository
   const baseRepo = await vscode.window.showInputBox({
-    title: "ext-luz — Criar aula (1/2)",
-    prompt: "Repositório base da aula (owner/repo ou URL completa)",
+    title: "Create class — Base repository",
+    prompt: "owner/repo or full git URL",
     placeHolder: "huntly/cpf-validator",
     ignoreFocusOut: true,
     validateInput: (value) => {
       const trimmed = value.trim();
-      if (!trimmed) return "Repositório é obrigatório";
-      // Accept owner/repo OR full git url
+      if (!trimmed) return "Repository is required";
       const isShort = /^[\w.-]+\/[\w.-]+$/.test(trimmed);
       const isUrl = /^(https?:\/\/|git@|ssh:\/\/|git:\/\/)/.test(trimmed);
       if (!isShort && !isUrl)
-        return "Use 'owner/repo' ou uma URL git completa";
+        return "Use 'owner/repo' or a full git URL";
       return null;
     },
   });
   if (!baseRepo) return undefined;
 
-  // Step 2 — class title
+  // Step 2/2 — Class title
   const title = await vscode.window.showInputBox({
-    title: "ext-luz — Criar aula (2/2)",
-    prompt: "Título da aula",
-    placeHolder: "Validador de CPF · TDD",
+    title: "Create class — Title",
+    prompt: "Class title",
+    placeHolder: "CPF Validator · TDD",
     ignoreFocusOut: true,
     validateInput: (value) =>
-      value.trim().length === 0 ? "Título é obrigatório" : null,
+      value.trim().length === 0 ? "Title is required" : null,
   });
   if (!title) return undefined;
 
@@ -58,18 +57,16 @@ export async function createClassFlow(): Promise<ProfClass | undefined> {
   await setActive(cls);
   await vscode.env.clipboard.writeText(joinUrl);
 
-  // Tela 3 — surfaced as a notification (the panel header carries the
-  // ongoing state, so an extra modal here would just be noise).
   const choice = await vscode.window.showInformationMessage(
-    `Aula criada — #${classId} · link copiado pra área de transferência`,
-    "Copiar de novo",
-    "Encerrar"
+    `$(check) Link copied to clipboard — ${cls.title} (#${classId})`,
+    "Copy again",
+    "End class"
   );
 
-  if (choice === "Copiar de novo") {
+  if (choice === "Copy again") {
     await vscode.env.clipboard.writeText(joinUrl);
-    vscode.window.showInformationMessage("ext-luz: link copiado.");
-  } else if (choice === "Encerrar") {
+    vscode.window.showInformationMessage("Link copied.");
+  } else if (choice === "End class") {
     await setActive(undefined);
   }
 
@@ -79,20 +76,20 @@ export async function createClassFlow(): Promise<ProfClass | undefined> {
 export async function copyJoinUrl(cls: ProfClass): Promise<void> {
   await vscode.env.clipboard.writeText(cls.joinUrl);
   vscode.window.showInformationMessage(
-    `ext-luz: link da #${cls.classId} copiado.`
+    `Class #${cls.classId} link copied.`
   );
 }
 
 export async function endClass(cls: ProfClass): Promise<void> {
   const choice = await vscode.window.showWarningMessage(
-    `Encerrar a aula #${cls.classId} (${cls.title})?`,
+    `End class #${cls.classId} (${cls.title})?`,
     { modal: false },
-    "Encerrar",
-    "Cancelar"
+    "End class",
+    "Cancel"
   );
-  if (choice !== "Encerrar") return;
+  if (choice !== "End class") return;
   await setActive(undefined);
   vscode.window.showInformationMessage(
-    `ext-luz: aula #${cls.classId} encerrada.`
+    `Class #${cls.classId} ended.`
   );
 }

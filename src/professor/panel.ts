@@ -6,14 +6,20 @@ import {
   statusLabel,
   SubmittedFile,
 } from "./mockData";
-import { active as activeClass } from "./profClass";
+import {
+  active as activeClass,
+  ProfClass,
+  recents as recentClasses,
+  relativeTime,
+} from "./profClass";
 
 type Node =
   | { kind: "header"; label: string; description: string }
   | { kind: "filter"; query: string }
   | { kind: "student"; student: MockStudent }
   | { kind: "branch"; nick: string; branchName: string; commits: number; sha: string }
-  | { kind: "file"; nick: string; file: SubmittedFile };
+  | { kind: "file"; nick: string; file: SubmittedFile }
+  | { kind: "recent"; cls: ProfClass };
 
 export class ProfessorTreeProvider
   implements vscode.TreeDataProvider<Node>
@@ -52,6 +58,8 @@ export class ProfessorTreeProvider
         return this.branchItem(node);
       case "file":
         return this.fileItem(node.nick, node.file);
+      case "recent":
+        return this.recentItem(node.cls);
     }
   }
 
@@ -68,17 +76,26 @@ export class ProfessorTreeProvider
   private rootNodes(): Node[] {
     const cls = activeClass();
     if (!cls) {
-      // Empty tree → viewsWelcome (Tela 1) shows.
-      return [];
+      // No active class — when used by classroomTree this should never run
+      // because the view itself is hidden. Kept defensive.
+      const recents = recentClasses();
+      if (recents.length === 0) return [];
+      const recentsHeader: Node = {
+        kind: "header",
+        label: "Recent",
+        description: "",
+      };
+      return [recentsHeader, ...recents.map((c) => ({ kind: "recent", cls: c } as Node))];
     }
     const active = this.classroom.students.filter(
       (s) => s.status !== "joined"
     ).length;
     const total = this.classroom.students.length;
+    // Tela 4 — header with name + ID + active count + live indicator
     const header: Node = {
       kind: "header",
-      label: `$(broadcast) ${cls.title}`,
-      description: `#${cls.classId} · ${active}/${total} ativos`,
+      label: `$(circle-large-filled) ${cls.title}`,
+      description: `#${cls.classId} · ${active}/${total} active · live`,
     };
 
     const filter: Node = {
@@ -97,6 +114,24 @@ export class ProfessorTreeProvider
     }));
 
     return [header, filter, ...studentNodes];
+  }
+
+  private recentItem(cls: ProfClass): vscode.TreeItem {
+    const item = new vscode.TreeItem(
+      cls.title,
+      vscode.TreeItemCollapsibleState.None
+    );
+    item.id = `recent:${cls.classId}`;
+    item.description = `#${cls.classId} · ${relativeTime(cls.createdAt)}`;
+    item.iconPath = new vscode.ThemeIcon("history");
+    item.tooltip = `${cls.title}\nrepo: ${cls.baseRepo}\nlink: ${cls.joinUrl}`;
+    item.contextValue = "recent";
+    item.command = {
+      command: "ext-luz.openClass",
+      title: "Abrir aula",
+      arguments: [cls.classId],
+    };
+    return item;
   }
 
   private studentChildren(student: MockStudent): Node[] {
@@ -132,17 +167,17 @@ export class ProfessorTreeProvider
       label,
       vscode.TreeItemCollapsibleState.None
     );
-    item.id = "header";
+    // Unique id per render to avoid stale collisions when switching states
+    item.id = `header:${label}`;
     item.description = description;
     item.contextValue = "header";
-    item.tooltip = "Aula ao vivo";
     return item;
   }
 
   private filterItem(query: string): vscode.TreeItem {
     const label = query
-      ? `$(filter-filled) Filtro: "${query}"`
-      : "$(filter) Filtrar alunos…";
+      ? `$(filter-filled) Filter: "${query}"`
+      : "$(filter) Filter students…";
     const item = new vscode.TreeItem(
       label,
       vscode.TreeItemCollapsibleState.None
@@ -154,7 +189,7 @@ export class ProfessorTreeProvider
       title: "Filter",
     };
     if (query) {
-      item.description = "(click pra alterar)";
+      item.description = "(click to change)";
     }
     return item;
   }

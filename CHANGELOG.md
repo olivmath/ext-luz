@@ -5,6 +5,24 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] — 2026-05-04
+
+### Removed
+- `ext-luz.mode` setting and `ext-luz.toggleMode` command. Role is now derived from the action: clicking **Create class** drops the user into the live-class view; **Join with link** keeps them on the student panel. No more manual mode flipping.
+
+### Changed
+- All UI strings translated to English (welcome, prompts, notifications, status bar, tree headers).
+- Sidebar view title is now **"ext-luz"** when idle (welcome) and **"Live class"** when a class is active.
+- Welcome view (no active class) is now just two actions: `$(add) Create class` and `$(link) Join with link`.
+- After `Create class`, the classroom panel is focused automatically — the prof lands on the live view ready to wait for students.
+- View visibility is now state-driven via `ext-luz.classroomActive` context key (set whenever the active class changes), replacing the manual mode setting.
+- Class header now reads `<title> · #<id> · X/N active · live`.
+- "Filter students…" / "tests done" / etc — all student status labels and toolbar titles in English.
+- Reset mock classroom title from "TDD Solidity — turma demo" to "Demo class".
+
+### Notes
+- Tela 4's full visual polish (full-width amber row for `attention-requested`, in-row `…` action menu, rich score badges) is **not** achievable with VS Code's TreeView API — that requires a webview migration. Tracked for v0.7.0+.
+
 ## [0.6.0] — 2026-05-04
 
 ### Added — Professor UX (Telas 1, 2, 3, 4, 5)

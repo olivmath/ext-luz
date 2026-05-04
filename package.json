@@ -12,7 +12,7 @@
     }
   ],
   "publisher": "olivmath",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "license": "MIT",
   "homepage": "https://github.com/olivmath/ext-luz",
   "repository": {
@@ -69,7 +69,6 @@
     "onCommand:ext-luz.classroom.refresh",
     "onCommand:ext-luz.classroom.focus",
     "onCommand:ext-luz.classroom.setFilter",
-    "onCommand:ext-luz.toggleMode",
     "onCommand:ext-luz.createClass",
     "onCommand:ext-luz.copyJoinUrl",
     "onCommand:ext-luz.endClass",
@@ -89,13 +88,13 @@
       "ext-luz": [
         {
           "id": "ext-luz.testTree",
-          "name": "Foundry tests",
-          "when": "ext-luz.mode != 'professor'"
+          "name": "ext-luz",
+          "when": "!ext-luz.classroomActive"
         },
         {
           "id": "ext-luz.classroomTree",
-          "name": "Classroom",
-          "when": "ext-luz.mode == 'professor'"
+          "name": "Live class",
+          "when": "ext-luz.classroomActive"
         }
       ]
     },
@@ -132,7 +131,7 @@
       },
       {
         "command": "ext-luz.classroom.refresh",
-        "title": "ext-luz: Refresh classroom (mock)",
+        "title": "ext-luz: Refresh classroom",
         "icon": "$(refresh)"
       },
       {
@@ -140,36 +139,31 @@
         "title": "ext-luz: Open student diff"
       },
       {
-        "command": "ext-luz.toggleMode",
-        "title": "ext-luz: Toggle mode (student ↔ professor)",
-        "icon": "$(arrow-swap)"
-      },
-      {
         "command": "ext-luz.createClass",
-        "title": "ext-luz: Criar aula",
+        "title": "ext-luz: Create class",
         "icon": "$(add)"
       },
       {
         "command": "ext-luz.copyJoinUrl",
-        "title": "ext-luz: Copiar link da aula",
+        "title": "ext-luz: Copy class link",
         "icon": "$(link)"
       },
       {
         "command": "ext-luz.endClass",
-        "title": "ext-luz: Encerrar aula",
+        "title": "ext-luz: End class",
         "icon": "$(stop-circle)"
       },
       {
         "command": "ext-luz.openClass",
-        "title": "ext-luz: Abrir aula recente"
+        "title": "ext-luz: Open recent class"
       },
       {
         "command": "ext-luz.classroom.focus",
-        "title": "ext-luz: Focar painel da turma"
+        "title": "ext-luz: Focus classroom panel"
       },
       {
         "command": "ext-luz.classroom.setFilter",
-        "title": "ext-luz: Filtrar alunos",
+        "title": "ext-luz: Filter students",
         "icon": "$(filter)"
       }
     ],
@@ -221,9 +215,9 @@
           "group": "navigation@5"
         },
         {
-          "command": "ext-luz.toggleMode",
-          "when": "view == ext-luz.classroomTree || view == ext-luz.testTree",
-          "group": "navigation@9"
+          "command": "ext-luz.createClass",
+          "when": "view == ext-luz.testTree && !ext-luz.sessionActive",
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [
@@ -247,11 +241,7 @@
     "viewsWelcome": [
       {
         "view": "ext-luz.testTree",
-        "contents": "No active class session.\n\n[$(person-add) Join a class session](command:ext-luz.joinSession)\n\n---\n\nTeaching instead of taking the class?\n\n[$(mortar-board) Switch to professor mode](command:ext-luz.toggleMode)"
-      },
-      {
-        "view": "ext-luz.classroomTree",
-        "contents": "**Aulas ao vivo**\n\nNenhuma aula em andamento.\n\n[$(add) Criar aula](command:ext-luz.createClass)\n\n[$(person-add) Entrar com link](command:ext-luz.joinSession)\n\n---\n\n[$(mortar-board) Voltar para o modo aluno](command:ext-luz.toggleMode)"
+        "contents": "[$(add) Create class](command:ext-luz.createClass)\n\n[$(link) Join with link](command:ext-luz.joinSession)"
       }
     ],
     "configuration": {
@@ -278,17 +268,6 @@
           "default": false,
           "description": "Show diagnostic logs in an ext-luz output channel.",
           "scope": "resource"
-        },
-        "ext-luz.mode": {
-          "type": "string",
-          "enum": ["student", "professor"],
-          "enumDescriptions": [
-            "Student view — Foundry test tree, join session, submit, request attention.",
-            "Professor view (mocked in v0.5.0) — classroom panel with student identicons, statuses, scores, submitted diffs."
-          ],
-          "default": "student",
-          "description": "Which side of the live-tdd flow this VS Code window is on. Switching mode swaps the ext-luz sidebar view.",
-          "scope": "window"
         }
       }
     }

@@ -40,8 +40,9 @@ export async function activate(
   context.subscriptions.push({ dispose: () => statusTracker?.dispose() });
 
   // Tell the package.json `when` clauses whether the current window is
-  // hosting a session, so the welcome view and toolbar can swap accordingly.
+  // hosting a session or a class, so the views and toolbars swap accordingly.
   await refreshSessionContext();
+  await refreshClassroomContext();
 
   treeProvider = new FoundryTreeProvider(controller, statusTracker);
   const treeView = vscode.window.createTreeView("ext-luz.testTree", {
@@ -56,7 +57,6 @@ export async function activate(
   });
   context.subscriptions.push(classroomView);
   registerMockDiff(context);
-  await applyMode();
 
   controller.resolveHandler = async (item) => {
     if (item) return; // we discover everything up-front per workspace folder
@@ -145,8 +145,8 @@ export async function activate(
     }),
     vscode.commands.registerCommand("ext-luz.classroom.setFilter", async () => {
       const q = await vscode.window.showInputBox({
-        title: "ext-luz — filtrar alunos",
-        prompt: "Texto livre (busca em nick, display name, status)",
+        title: "Filter students",
+        prompt: "Free text (nick, display name, status)",
         value: "",
         ignoreFocusOut: true,
       });
@@ -154,9 +154,16 @@ export async function activate(
       professorProvider?.setFilter(q);
     }),
     vscode.commands.registerCommand("ext-luz.createClass", async () => {
-      await createClassFlow();
-      professorProvider?.refresh();
-      profStatus.refresh();
+      const cls = await createClassFlow();
+      await refreshClassroomContext();
+      if (cls) {
+        // Open the classroom panel right after creation so the prof
+        // lands on the live class view waiting for students to join.
+        await vscode.commands.executeCommand(
+          "workbench.view.extension.ext-luz"
+        );
+        await vscode.commands.executeCommand("ext-luz.classroomTree.focus");
+      }
     }),
     vscode.commands.registerCommand("ext-luz.copyJoinUrl", async () => {
       const cls = profClass.active();
@@ -172,8 +179,7 @@ export async function activate(
       const cls = profClass.active();
       if (!cls) return;
       await endClass(cls);
-      professorProvider?.refresh();
-      profStatus.refresh();
+      await refreshClassroomContext();
     }),
     vscode.commands.registerCommand(
       "ext-luz.openClass",
@@ -181,31 +187,17 @@ export async function activate(
         const cls = profClass.recents().find((c) => c.classId === classId);
         if (!cls) {
           vscode.window.showWarningMessage(
-            `ext-luz: aula #${classId} não está nas recentes.`
+            `ext-luz: class #${classId} is not in recent.`
           );
           return;
         }
         await profClass.setActive({ ...cls, createdAt: Date.now() });
-        professorProvider?.refresh();
-        profStatus.refresh();
+        await refreshClassroomContext();
         vscode.window.showInformationMessage(
-          `ext-luz: aula #${classId} reaberta.`
+          `ext-luz: class #${classId} reopened.`
         );
       }
     ),
-    vscode.commands.registerCommand("ext-luz.toggleMode", async () => {
-      const cfg = vscode.workspace.getConfiguration("ext-luz");
-      const current = cfg.get<string>("mode", "student");
-      const next = current === "professor" ? "student" : "professor";
-      await cfg.update(
-        "mode",
-        next,
-        vscode.ConfigurationTarget.Global
-      );
-      vscode.window.showInformationMessage(
-        `ext-luz: switched to ${next} mode.`
-      );
-    })
   );
 
   // File watcher: re-discover when test files change
@@ -225,9 +217,6 @@ export async function activate(
       ) {
         log.info("forge configuration changed, re-discovering");
         discoverAll();
-      }
-      if (e.affectsConfiguration("ext-luz.mode")) {
-        applyMode();
       }
     })
   );
@@ -302,12 +291,15 @@ async function refreshSessionContext(): Promise<void> {
   );
 }
 
-async function applyMode(): Promise<void> {
-  const mode = vscode.workspace
-    .getConfiguration("ext-luz")
-    .get<string>("mode", "student");
-  log.info(`applying mode: ${mode}`);
-  await vscode.commands.executeCommand("setContext", "ext-luz.mode", mode);
+async function refreshClassroomContext(): Promise<void> {
+  const active = profClass.active() !== undefined;
+  await vscode.commands.executeCommand(
+    "setContext",
+    "ext-luz.classroomActive",
+    active
+  );
+  professorProvider?.refresh();
+  profStatus.refresh();
 }
 
 async function joinSession(): Promise<void> {
