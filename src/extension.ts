@@ -343,7 +343,13 @@ async function handleRunRequest(
 }
 
 async function refreshSessionContext(): Promise<void> {
-  const active = session.isActiveInWorkspace();
+  // sessionActive == there is *any* active session in globalState. The
+  // earlier `isActiveInWorkspace()` check (only true if the open
+  // workspace folder matched session.clonePath) was too strict and
+  // silently dropped the title-bar icons whenever the path comparison
+  // tripped (e.g., normalized vs raw fsPath, mock session opened in a
+  // window without a workspace folder, etc.).
+  const active = session.current() !== undefined;
   await vscode.commands.executeCommand(
     "setContext",
     "ext-luz.sessionActive",

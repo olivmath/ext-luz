@@ -5,6 +5,11 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1] — 2026-05-04
+
+### Fixed
+- **Submit / Leave / Refresh icons reappear in the session title bar.** The `ext-luz.sessionActive` context key was being driven by `session.isActiveInWorkspace()` — a strict equality check between the open workspace folder and the stored `clonePath`. Any mismatch (path normalization differences, a mock session opened in a window without a workspace folder, etc.) silently flipped the context to `false`, so the title-bar icons disappeared even though the dashboard tree clearly knew the session was active. Context now derives directly from `session.current() !== undefined`, matching what the dashboard already shows. Welcome view's `!ext-luz.sessionActive` clause keeps working because it now lines up with the same source of truth.
+
 ## [0.9.0] — 2026-05-04
 
 ### Added — Student dashboard (Tela 10, minimal)
