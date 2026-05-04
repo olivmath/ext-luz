@@ -1,6 +1,9 @@
 import * as vscode from "vscode";
 
 const SCOPES = ["read:user"] as const;
+const SIGNED_OUT_KEY = "ext-luz.auth.signedOut";
+
+let ctx: vscode.ExtensionContext | undefined;
 
 export type Session = {
   accessToken: string;
@@ -8,7 +11,20 @@ export type Session = {
   githubId: string;
 };
 
+export function initAuthSession(c: vscode.ExtensionContext): void {
+  ctx = c;
+}
+
+function isSignedOut(): boolean {
+  return ctx?.globalState.get<boolean>(SIGNED_OUT_KEY, false) ?? false;
+}
+
+async function setSignedOut(value: boolean): Promise<void> {
+  await ctx?.globalState.update(SIGNED_OUT_KEY, value);
+}
+
 export async function getCurrentSession(): Promise<Session | undefined> {
+  if (isSignedOut()) return undefined;
   const s = await vscode.authentication.getSession("github", [...SCOPES], {
     createIfNone: false,
     silent: true,
@@ -17,14 +33,19 @@ export async function getCurrentSession(): Promise<Session | undefined> {
 }
 
 export async function signIn(): Promise<Session> {
+  await setSignedOut(false);
   const s = await vscode.authentication.getSession("github", [...SCOPES], {
     createIfNone: true,
   });
-  if (!s) throw new Error("sign-in cancelled");
+  if (!s) {
+    await setSignedOut(true);
+    throw new Error("sign-in cancelled");
+  }
   return toSession(s);
 }
 
 export async function signOut(): Promise<void> {
+  await setSignedOut(true);
   await vscode.authentication.getSession("github", [...SCOPES], {
     clearSessionPreference: true,
     createIfNone: false,

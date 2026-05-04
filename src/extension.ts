@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { apiCall } from "./api/client";
 import { installAuthContext } from "./auth/context";
-import { signIn, signOut } from "./auth/session";
+import { initAuthSession, signIn, signOut } from "./auth/session";
 import { installStatusBar } from "./auth/statusbar";
 import { installAuthViewLabel } from "./auth/viewLabel";
 import { errorMessage } from "./errors";
@@ -44,6 +44,7 @@ export async function activate(
 ): Promise<void> {
   log.info("Activating ext-luz");
 
+  initAuthSession(context);
   session.init(context);
   attention.init(context);
   profClass.init(context);
