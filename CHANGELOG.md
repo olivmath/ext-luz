@@ -5,6 +5,11 @@ All notable changes to **ext-luz** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.2] — 2026-05-04
+
+### Fixed
+- **Mock students no longer leak into real classes.** The 10 fake students used to populate the panel for *any* active class, even ones created from a real `owner/repo`. Now they only show up for the `admin/test` demo shortcut. Real classes show an empty state with a "Waiting for students to join…" row instead — the actual students will flow in from the backend in v0.9+.
+
 ## [0.8.1] — 2026-05-04
 
 ### Fixed

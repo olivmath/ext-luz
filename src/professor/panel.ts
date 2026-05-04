@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { MOCK_REPO } from "./createClass";
 import {
   generateMockClassroom,
   MockClassroom,
@@ -18,11 +19,18 @@ type Node =
   | { kind: "student"; student: MockStudent }
   | { kind: "branch"; nick: string; branchName: string; commits: number; sha: string }
   | { kind: "file"; nick: string; file: SubmittedFile }
-  | { kind: "recent"; cls: ProfClass };
+  | { kind: "recent"; cls: ProfClass }
+  | { kind: "waiting" };
+
+function isMockClass(cls: ProfClass): boolean {
+  return cls.classId === "mock" || cls.baseRepo === MOCK_REPO;
+}
 
 export class ProfessorTreeProvider
   implements vscode.TreeDataProvider<Node>
 {
+  // The mock classroom is only consulted when the active class is the
+  // demo `admin/test` shortcut. Generated lazily on first read.
   private classroom: MockClassroom = generateMockClassroom();
   private filterQuery: string = "";
   private readonly _onDidChange = new vscode.EventEmitter<
@@ -67,6 +75,8 @@ export class ProfessorTreeProvider
         return this.fileItem(node.nick, node.file);
       case "recent":
         return this.recentItem(node.cls);
+      case "waiting":
+        return this.waitingItem();
     }
   }
 
@@ -84,20 +94,26 @@ export class ProfessorTreeProvider
     const cls = activeClass();
     if (!cls) {
       // No active class — the classroomTree view is hidden via the
-      // `when` clause, so the user sees the testTree welcome
-      // (Create class / Join with link) instead. We intentionally
-      // do not show "Recents" here because mixing recents into the
-      // classroom panel before any class is active would skip the
-      // explicit welcome screen.
+      // `when` clause, so the user sees the testTree welcome instead.
       return [];
     }
+
+    // Real classes start empty — the 10 mock students only appear for
+    // the `admin/test` demo shortcut. Real student data flows in from
+    // the backend in v0.9+ once the Supabase wiring lands.
+    if (!isMockClass(cls)) {
+      const header: Node = {
+        kind: "header",
+        label: cls.title,
+        description: `#${cls.classId} · waiting for students · live`,
+      };
+      return [header, { kind: "waiting" }];
+    }
+
     const active = this.classroom.students.filter(
       (s) => s.status !== "joined"
     ).length;
     const total = this.classroom.students.length;
-    // Tela 4 — header with name + ID + active count + live indicator.
-    // Codicon `$(...)` is not rendered in TreeItem label (TreeView API
-    // limitation), so we use `iconPath: ThemeIcon` in headerItem instead.
     const header: Node = {
       kind: "header",
       label: cls.title,
@@ -115,6 +131,18 @@ export class ProfessorTreeProvider
     }));
 
     return [header, ...studentNodes];
+  }
+
+  private waitingItem(): vscode.TreeItem {
+    const item = new vscode.TreeItem(
+      "Waiting for students to join…",
+      vscode.TreeItemCollapsibleState.None
+    );
+    item.id = "waiting";
+    item.iconPath = new vscode.ThemeIcon("loading~spin");
+    item.description = "share the join link with your class";
+    item.contextValue = "waiting";
+    return item;
   }
 
   private recentItem(cls: ProfClass): vscode.TreeItem {
