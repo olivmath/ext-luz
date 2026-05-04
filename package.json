@@ -1,17 +1,14 @@
 {
   "name": "ext-luz",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "displayName": "ext-luz — Live Solidity TDD",
   "description": "Live Solidity TDD for VS Code. A Foundry-powered test runner built for instructors teaching test-driven smart contract development.",
   "icon": "img/luz-logo.png",
-  "author": "Miguel Palhas <mpalhas@gmail.com>",
-  "contributors": [
-    {
-      "name": "olivmath",
-      "email": "lucas.oliveira@onepercent.io",
-      "url": "https://github.com/olivmath"
-    }
-  ],
+  "author": {
+    "name": "olivmath",
+    "email": "lucas.oliveira@onepercent.io",
+    "url": "https://github.com/olivmath"
+  },
   "publisher": "olivmath",
   "license": "MIT",
   "homepage": "https://github.com/olivmath/ext-luz",

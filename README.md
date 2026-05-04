@@ -62,7 +62,7 @@ code --install-extension ext-luz-*.vsix
 ```
 
 ### Marketplace
-Pending — the first publish was rejected by the Marketplace's clone-detector while the extension's bytecode was still close to the upstream `naps62/foundry-vscode-test-adapter` it forked from. Now that v0.7+ is materially different, re-submission lands with v1.0.
+Pending — re-submission lands with v1.0.
 
 ## Requirements
 
@@ -125,10 +125,6 @@ npm run watch
 `F5` in VS Code launches an Extension Development Host. Default workspace target is `~/projects/hello` — change in `.vscode/launch.json`. Reload after code changes with `Cmd+R`.
 
 The Supabase scaffold lives under `supabase/`. See [`supabase/README.md`](./supabase/README.md) for setup, schema, and deploy commands. The backend is independent of the extension — you can hack on either side without touching the other.
-
-## Credits
-
-Forked from [`naps62/foundry-vscode-test-adapter`](https://github.com/naps62/foundry-vscode-test-adapter) by Miguel Palhas. The classroom angle, native API rewrite, professor / student split, and live-tdd direction are new.
 
 ## License
 

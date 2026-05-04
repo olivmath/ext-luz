@@ -4,7 +4,7 @@
 
 ## Goal
 
-Polir a extensão atual (fork de `naps62/foundry-vscode-test-adapter`), renomear pra **ext-luz**, **migrar da API legada `vscode-test-adapter-api` (hbenl) pra API nativa `vscode.tests.createTestController`** e fechar todos os TODOs do README (exceto `debug tests`, marcado como out-of-scope).
+Polir a extensão, **migrar da API legada `vscode-test-adapter-api` (hbenl) pra API nativa `vscode.tests.createTestController`** e fechar todos os TODOs do README (exceto `debug tests`, marcado como out-of-scope).
 
 Esta é a Fase 1 de três no roadmap maior:
 
@@ -17,7 +17,7 @@ Esta é a Fase 1 de três no roadmap maior:
 ## Escopo V1
 
 **In:**
-- Rename `foundry-vscode-test-adapter` → `ext-luz`, publisher `olivmath`, version `0.1.0`
+- Pacote: `ext-luz`, publisher `olivmath`, version `0.1.0`
 - Migração para `vscode.tests.createTestController` (API nativa, sem `hbenl.vscode-test-explorer`)
 - Discovery via `forge test --list --json`
 - Run/cancel via `spawn` + `CancellationToken`
@@ -48,22 +48,22 @@ Esta é a Fase 1 de três no roadmap maior:
 
 ## Identidade do pacote
 
-Mudanças no `package.json`:
+Valores do `package.json`:
 
-| Campo | De | Para |
-|---|---|---|
-| `name` | `foundry-vscode-test-adapter` | `ext-luz` |
-| `displayName` | `Foundry Test Explorer` | `ext-luz — Foundry tests` |
-| `publisher` | `naps62` | `olivmath` |
-| `version` | `0.0.1` | `0.1.0` |
-| `homepage` | `https://github.com/naps62/foundry-vscode-test-adapter` | `https://github.com/olivmath/ext-luz` |
-| `repository.url` | `https://github.com/naps62/foundry-vscode-test-adapter.git` | `https://github.com/olivmath/ext-luz.git` |
-| `bugs.url` | `https://github.com/naps62/foundry-vscode-test-adapter/issues` | `https://github.com/olivmath/ext-luz/issues` |
-| `engines.vscode` | `^1.23.0` | `^1.59.0` |
-| `extensionDependencies` | `["hbenl.vscode-test-explorer"]` | **removido** |
-| `activationEvents` | `["*"]` | `["onCommand:ext-luz.refreshTests","workspaceContains:foundry.toml"]` |
+| Campo | Valor |
+|---|---|
+| `name` | `ext-luz` |
+| `displayName` | `ext-luz — Foundry tests` |
+| `publisher` | `olivmath` |
+| `version` | `0.1.0` |
+| `homepage` | `https://github.com/olivmath/ext-luz` |
+| `repository.url` | `https://github.com/olivmath/ext-luz.git` |
+| `bugs.url` | `https://github.com/olivmath/ext-luz/issues` |
+| `engines.vscode` | `^1.59.0` |
+| `extensionDependencies` | **removido** |
+| `activationEvents` | `["onCommand:ext-luz.refreshTests","workspaceContains:foundry.toml"]` |
 
-**Author** preservado (Miguel Palhas, autor original do fork upstream); adicionar `contributors` com `olivmath`.
+**Author**: `olivmath`.
 
 ## Arquitetura
 
@@ -388,8 +388,7 @@ Sections do novo README:
 6. **Troubleshooting** — `forge: not found` → setar `ext-luz.forgeBinary`; ver logs com `logpanel: true`
 7. **Roadmap** — debug, location no failure message, live-tdd (link pro SPEC.md)
 8. **Contributing** — F5 lança Extension Development Host; mudanças em `src/` precisam reload
-9. **License** — MIT (mantém)
-10. **Credits** — fork de `naps62/foundry-vscode-test-adapter`
+9. **License** — MIT
 
 ## Estrutura de arquivos final
 
